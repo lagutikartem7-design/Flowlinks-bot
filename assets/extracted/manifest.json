@@ -1,0 +1,128 @@
+{
+  "banner": {
+    "source_size": [
+      1532,
+      1027
+    ],
+    "parts": {
+      "neon_line": {
+        "file": "assets/extracted/neon_line_ref.png",
+        "x": 92,
+        "y": 190,
+        "width": 107,
+        "height": 653
+      },
+      "text_flowlinks": {
+        "file": "assets/extracted/text_flowlinks.png",
+        "x": 189,
+        "y": 335,
+        "width": 641,
+        "height": 185
+      },
+      "text_subtitle": {
+        "file": "assets/extracted/text_subtitle.png",
+        "x": 186,
+        "y": 504,
+        "width": 597,
+        "height": 153
+      },
+      "atom_ring2_left": {
+        "file": "assets/extracted/atom_ring2_left.png",
+        "x": 762,
+        "y": 430,
+        "width": 127,
+        "height": 214
+      },
+      "atom_ring2_mid": {
+        "file": "assets/extracted/atom_ring2_mid.png",
+        "x": 946,
+        "y": 506,
+        "width": 188,
+        "height": 159
+      },
+      "atom_ring2_right": {
+        "file": "assets/extracted/atom_ring2_right.png",
+        "x": 1207,
+        "y": 357,
+        "width": 272,
+        "height": 277
+      },
+      "atom_core_F": {
+        "file": "assets/extracted/atom_core_F.png",
+        "x": 817,
+        "y": 217,
+        "width": 389,
+        "height": 547
+      },
+      "atom_core_L": {
+        "file": "assets/extracted/atom_core_L.png",
+        "x": 1055,
+        "y": 319,
+        "width": 294,
+        "height": 455
+      },
+      "atom_ring1_back": {
+        "file": "assets/extracted/atom_ring1_back.png",
+        "x": 817,
+        "y": 195,
+        "width": 521,
+        "height": 504
+      },
+      "atom_ring1_front": {
+        "file": "assets/extracted/atom_ring1_front.png",
+        "x": 796,
+        "y": 222,
+        "width": 541,
+        "height": 574
+      },
+      "atom_ring1_full": {
+        "file": "assets/extracted/atom_ring1_full.png",
+        "x": 796,
+        "y": 195,
+        "width": 542,
+        "height": 601
+      },
+      "atom_ring2": {
+        "file": "assets/extracted/atom_ring2.png",
+        "x": 762,
+        "y": 357,
+        "width": 717,
+        "height": 308
+      },
+      "atom_secondary_orbit": {
+        "file": "assets/extracted/atom_secondary_orbit.png",
+        "x": 1258,
+        "y": 47,
+        "width": 274,
+        "height": 798
+      }
+    }
+  },
+  "telegram": {
+    "bot_avatar_circle": "assets/extracted/bot_avatar_circle.png",
+    "telegram_ref_cleaned_no_badge": "assets/extracted/telegram_ref_cleaned_no_badge.png",
+    "telegram_result_row_clean": "assets/extracted/telegram_result_row_clean.png",
+    "telegram_colors_sampled": {
+      "bg_main": [
+        24,
+        24,
+        24
+      ],
+      "search_pill": [
+        35,
+        35,
+        35
+      ],
+      "tab_active_bg": [
+        37,
+        37,
+        44
+      ],
+      "row_bg": [
+        24,
+        24,
+        24
+      ]
+    }
+  }
+}
