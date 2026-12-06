@@ -1,0 +1,20 @@
+{
+  "name": "flowlinks-bot",
+  "version": "1.0.0",
+  "description": "Programmatic 16:9 60fps Motion Design Banner Pipeline for @FlowLinks_Bot",
+  "main": "src/render_video.js",
+  "scripts": {
+    "extract-assets": ".venv/bin/python scripts/extract_assets.py",
+    "render": "node src/render_video.js",
+    "preview-stills": "node src/render_video.js --preview-stills"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lagutikartem7-design/Flowlinks-bot.git"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "sharp": "^0.33.5"
+  }
+}

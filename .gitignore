@@ -1,0 +1,6 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+assets/fonts/*_wght.ttf
+assets/fonts/*_opsz_wght.ttf
