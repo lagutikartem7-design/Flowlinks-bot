@@ -5,6 +5,7 @@
   "main": "src/render_video.js",
   "scripts": {
     "extract-assets": ".venv/bin/python scripts/extract_assets.py",
+    "build-audio": ".venv/bin/python scripts/build_audio.py",
     "render": "node src/render_video.js",
     "preview-stills": "node src/render_video.js --preview-stills"
   },

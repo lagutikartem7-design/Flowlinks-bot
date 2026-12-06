@@ -287,12 +287,24 @@ def extract_banner_parts():
     meta["parts"]["atom_ring2_mid"] = save_trimmed_rgba(rgba, np.clip(ring2_mid, 0.0, 1.0), "atom_ring2_mid.png")
     meta["parts"]["atom_ring2_right"] = save_trimmed_rgba(rgba, np.clip(ring2_right, 0.0, 1.0), "atom_ring2_right.png")
 
-    # Secondary upper-right orbital structure & connecting rods (adds awesome 3D depth parallax):
-    sec_orbit_mask = poly_mask(
-        (H, W),
-        [(1270, 55), (1532, 55), (1532, 850), (1330, 800), (1335, 590), (1465, 495), (1460, 365), (1270, 365)],
-        blur_sigma=3.0,
-    ) * (1.0 - ring2_full_mask) * (1.0 - ring1_full_mask) * (1.0 - l_silhouette)
+    # Secondary upper-right orbital structure & connecting rods (clean lum threshold + right/top edge feathering):
+    sec_edge_fade = np.ones((H, W), dtype=np.float32)
+    # Smoothly fade right edge (x: 1475..1532) and top edge (y: 55..95) so it never clips in 16:9!
+    sec_edge_fade[:, 1475:] *= np.linspace(1.0, 0.0, W - 1475)[None, :]
+    sec_edge_fade[:95, :] *= np.linspace(0.0, 1.0, 95)[:, None]
+
+    sec_orbit_mask = (
+        poly_mask(
+            (H, W),
+            [(1270, 55), (1532, 55), (1532, 850), (1330, 800), (1335, 590), (1465, 495), (1460, 365), (1270, 365)],
+            blur_sigma=3.0,
+        )
+        * (1.0 - ring2_full_mask)
+        * (1.0 - ring1_full_mask)
+        * (1.0 - l_silhouette)
+        * sec_edge_fade
+    )
+    rgba_sec = luminance_alpha(arr, low=32.0, high=92.0, gamma=0.88)
 
     # For Core Letter F and Core Letter L: reconstruct the smooth marble face where Ring 1 crosses over F/L
     # using clean directional clone/median fill from inside the letter face so F and L are 100% solid!
@@ -331,7 +343,7 @@ def extract_banner_parts():
     meta["parts"]["atom_ring1_front"] = save_trimmed_rgba(rgba, ring1_front_mask, "atom_ring1_front.png")
     meta["parts"]["atom_ring1_full"] = save_trimmed_rgba(rgba, ring1_full_mask, "atom_ring1_full.png")
     meta["parts"]["atom_ring2"] = save_trimmed_rgba(rgba, ring2_full_mask, "atom_ring2.png")
-    meta["parts"]["atom_secondary_orbit"] = save_trimmed_rgba(rgba, sec_orbit_mask, "atom_secondary_orbit.png")
+    meta["parts"]["atom_secondary_orbit"] = save_trimmed_rgba(rgba_sec, sec_orbit_mask, "atom_secondary_orbit.png")
 
     return meta
 

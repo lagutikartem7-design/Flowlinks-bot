@@ -1,19 +1,9 @@
 #!/usr/bin/env node
 /**
- * Master 16:9 (1920x1080, 60fps) Motion Design Renderer for FlowLinks
+ * Master 16:9 (1920x1080, 60fps) Motion Design + Sound/VO Renderer for FlowLinks
  *
- * Timeline (8.50s = 510 frames @ 60fps):
- *  - 0.00s – 0.92s : Neon vertical line entrance with smooth deceleration, light trail & bloom
- *  - 0.76s – 1.82s : Masked slide/reveal of "FlowLinks -" and "Реклама в телеграм" out of neon line
- *  - 1.46s – 3.20s : Atom logo assembly by independent parts (core F, core L, orbital rings 1 & 2, secondary orbit)
- *  - 3.20s – 3.95s : Hero hold with subtle 3D parallax push & orbiting specular photon glint
- *  - 3.85s – 4.65s : Smooth cinematic camera zoom-through & light-sweep transition (zero jarring cut)
- *  - 4.45s – 5.65s : Sleek dark Telegram search UI entrance + typing "@FlowLinks_Bot" with cursor
- *  - 5.55s – 8.50s : Single search result reveal ("FlowLinks - Реклама в телеграм", "1 258 пользователей", NO unread badge)
- *
- * Usage:
- *   node src/render_video.js                  # Render full 60fps H.264 MP4 to output/flowlinks_banner_16x9.mp4
- *   node src/render_video.js --preview-stills # Render keyframe PNG stills for visual inspection
+ * Duration: 7.65s (459 frames @ 60fps, strictly <= 7.67s)
+ * Audio: Muxes `assets/audio/master_mix.wav` (Voiceover `voice-02` + synced cinematic SFX whooshes, hooks, impacts, keystrokes, chime & ambient pulse) in high-bitrate AAC 320kbps stereo!
  */
 
 const fs = require("fs");
@@ -28,8 +18,8 @@ const { renderTelegramSearchScene } = require("./motion/scene2_telegram");
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const FPS = 60;
-const DURATION_SEC = 8.5;
-const TOTAL_FRAMES = Math.round(DURATION_SEC * FPS); // 510 frames
+const DURATION_SEC = 7.65; // 459 frames @ 60fps (<= 7.67s)
+const TOTAL_FRAMES = Math.round(DURATION_SEC * FPS);
 
 function registerFonts() {
   const fontsDir = path.resolve(__dirname, "../assets/fonts");
@@ -60,63 +50,72 @@ async function loadAllAssets() {
  * Render a single composite frame at timestamp `t` seconds onto `mainCtx`.
  */
 function renderCompositeFrame(mainCtx, scene1Canvas, scene1Ctx, assets, manifest, t) {
-  const transStart = 3.85;
-  const transEnd = 4.65;
+  // Warp transition window synced to whoosh + sub-bass drop @ 3.35s .. 3.98s
+  const transStart = 3.34;
+  const transEnd = 4.00;
   const transRaw = progress(t, transStart, transEnd);
   const transEase = easeInOutQuart(transRaw);
 
   mainCtx.clearRect(0, 0, WIDTH, HEIGHT);
 
-  // Render Scene 1 while visible (t < transEnd)
+  // Scene 1: Hero Banner with hyper-zoom warp exit into the Atom core
   if (transRaw < 1.0) {
     scene1Ctx.clearRect(0, 0, WIDTH, HEIGHT);
     renderHeroBannerScene(scene1Ctx, assets, manifest, t);
 
     mainCtx.save();
     if (transRaw > 0) {
-      // Smooth dolly-through zoom & fade out into the Telegram search interface
-      const zoomOut = lerp(1.0, 1.24, transEase);
-      const slideX = lerp(0, -65, transEase);
-      mainCtx.globalAlpha = clamp(1 - easeOutQuint(progress(t, transStart + 0.12, transEnd)), 0, 1);
-      mainCtx.translate(WIDTH * 0.5 + slideX, HEIGHT * 0.5);
-      mainCtx.scale(zoomOut, zoomOut);
-      mainCtx.translate(-WIDTH * 0.5, -HEIGHT * 0.5);
+      const zoomWarp = lerp(1.0, 1.42, transEase);
+      const focusShiftX = lerp(0, -140, transEase);
+      mainCtx.globalAlpha = clamp(1 - easeOutQuint(progress(t, transStart + 0.14, transEnd)), 0, 1);
+      mainCtx.translate(WIDTH * 0.56 + focusShiftX, HEIGHT * 0.5);
+      mainCtx.scale(zoomWarp, zoomWarp);
+      mainCtx.translate(-WIDTH * 0.56, -HEIGHT * 0.5);
     }
     mainCtx.drawImage(scene1Canvas, 0, 0);
     mainCtx.restore();
   }
 
-  // Render Scene 2 starting smoothly during the transition overlap (t >= 3.92s)
-  const scene2Start = 3.92;
+  // Scene 2: Sleek Dark Telegram Search UI emerging out of the warp
+  const scene2Start = 3.44;
   if (t >= scene2Start) {
     const localT = t - scene2Start;
     renderTelegramSearchScene(mainCtx, assets, localT, t);
   }
 
-  // Soft anamorphic light-bloom bridge across the Scene 1 -> Scene 2 transition (zero hard cut)
+  // Anamorphic cinema light-flare bridge across the Scene 1 -> Scene 2 transition
   if (transRaw > 0 && transRaw < 1) {
-    const flare = Math.sin(transRaw * Math.PI);
+    const flare = Math.pow(Math.sin(transRaw * Math.PI), 1.3);
     mainCtx.save();
     mainCtx.globalCompositeOperation = "screen";
-    const sweepX = lerp(240, WIDTH - 240, transEase);
-    const lg = mainCtx.createRadialGradient(sweepX, HEIGHT * 0.48, 20, sweepX, HEIGHT * 0.48, 760);
-    lg.addColorStop(0, `rgba(195, 220, 255, ${0.22 * flare})`);
-    lg.addColorStop(0.45, `rgba(110, 150, 245, ${0.09 * flare})`);
+    const sweepX = lerp(220, WIDTH - 220, transEase);
+    const lg = mainCtx.createRadialGradient(sweepX, HEIGHT * 0.48, 15, sweepX, HEIGHT * 0.48, 840);
+    lg.addColorStop(0, `rgba(215, 236, 255, ${0.32 * flare})`);
+    lg.addColorStop(0.4, `rgba(115, 165, 255, ${0.14 * flare})`);
     lg.addColorStop(1, "rgba(0, 0, 0, 0)");
     mainCtx.fillStyle = lg;
     mainCtx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Horizontal cinema lens streak across transition peak
+    const streakY = HEIGHT * 0.48;
+    const sg = mainCtx.createLinearGradient(0, streakY, WIDTH, streakY);
+    sg.addColorStop(0, "rgba(120, 175, 255, 0)");
+    sg.addColorStop(0.5, `rgba(225, 242, 255, ${0.42 * flare})`);
+    sg.addColorStop(1, "rgba(120, 175, 255, 0)");
+    mainCtx.fillStyle = sg;
+    mainCtx.fillRect(0, streakY - 3, WIDTH, 6);
     mainCtx.restore();
   }
 
-  // Subtle cinematic edge vignette across the entire 16:9 frame for broadcast polish
+  // Subtle cinema vignette
   mainCtx.save();
   const vig = mainCtx.createRadialGradient(
     WIDTH * 0.5,
     HEIGHT * 0.5,
-    HEIGHT * 0.45,
+    HEIGHT * 0.46,
     WIDTH * 0.5,
     HEIGHT * 0.5,
-    WIDTH * 0.66
+    WIDTH * 0.68
   );
   vig.addColorStop(0, "rgba(0,0,0,0)");
   vig.addColorStop(1, "rgba(0,0,0,0.34)");
@@ -136,18 +135,23 @@ async function renderPreviewStills() {
   const outDir = "/tmp/flowlinks_stills";
   fs.mkdirSync(outDir, { recursive: true });
 
-  const sampleTimes = [0.55, 1.25, 2.05, 3.25, 4.25, 5.10, 6.20, 7.80];
+  const sampleTimes = [0.42, 1.05, 1.85, 2.52, 3.65, 4.60, 5.45, 6.45];
   for (const t of sampleTimes) {
     renderCompositeFrame(mainCtx, scene1Canvas, scene1Ctx, assets, manifest, t);
-    const fname = path.join(outDir, `still_${t.toFixed(2).replace(".", "_")}s.jpg`);
-    fs.writeFileSync(fname, mainCanvas.toBuffer("image/jpeg", 92));
-    console.log("Saved preview still:", fname);
+    const fname = path.join(outDir, `pro_${t.toFixed(2).replace(".", "_")}s.jpg`);
+    fs.writeFileSync(fname, mainCanvas.toBuffer("image/jpeg", 93));
+    console.log("Saved pro preview still:", fname);
   }
 }
 
 async function renderFullVideo() {
   registerFonts();
   const { assets, manifest } = await loadAllAssets();
+
+  const audioPath = path.resolve(__dirname, "../assets/audio/master_mix.wav");
+  if (!fs.existsSync(audioPath)) {
+    throw new Error(`Master audio missing at ${audioPath}. Run scripts/build_audio.py first!`);
+  }
 
   const outDir = path.resolve(__dirname, "../output");
   fs.mkdirSync(outDir, { recursive: true });
@@ -158,9 +162,11 @@ async function renderFullVideo() {
   const scene1Canvas = createCanvas(WIDTH, HEIGHT);
   const scene1Ctx = scene1Canvas.getContext("2d");
 
-  console.log(`Rendering ${TOTAL_FRAMES} frames (${DURATION_SEC}s @ ${FPS}fps, ${WIDTH}x${HEIGHT}) -> ${outPath}`);
+  console.log(
+    `Rendering PRO ${TOTAL_FRAMES} frames (${DURATION_SEC}s @ ${FPS}fps, ${WIDTH}x${HEIGHT}) + Stereo Audio -> ${outPath}`
+  );
 
-  // Spawn FFmpeg accepting raw RGBA frames via stdin -> H.264 High Profile, yuv420p, CRF 10 (ultra-clean high bitrate, zero banding)
+  // Mux raw RGBA 60fps video + 48kHz stereo master_mix.wav -> H.264 High Profile + AAC 320kbps
   const ffmpegArgs = [
     "-y",
     "-f", "rawvideo",
@@ -169,15 +175,23 @@ async function renderFullVideo() {
     "-s", `${WIDTH}x${HEIGHT}`,
     "-r", String(FPS),
     "-i", "-",
+    "-i", audioPath,
+    "-map", "0:v:0",
+    "-map", "1:a:0",
     "-vf", "noise=alls=1:allf=t",
     "-c:v", "libx264",
     "-preset", "slow",
-    "-crf", "10",
+    "-crf", "11",
     "-maxrate", "22M",
     "-bufsize", "32M",
     "-profile:v", "high",
     "-level", "4.2",
     "-pix_fmt", "yuv420p",
+    "-c:a", "aac",
+    "-b:a", "320k",
+    "-ar", "48000",
+    "-ac", "2",
+    "-shortest",
     "-movflags", "+faststart",
     outPath,
   ];
@@ -201,7 +215,6 @@ async function renderFullVideo() {
     const t = frame / FPS;
     renderCompositeFrame(mainCtx, scene1Canvas, scene1Ctx, assets, manifest, t);
 
-    // Extract raw RGBA pixel buffer directly from @napi-rs/canvas ImageData
     const imgData = mainCtx.getImageData(0, 0, WIDTH, HEIGHT);
     const rawBuf = Buffer.from(imgData.data.buffer, imgData.data.byteOffset, imgData.data.byteLength);
 
@@ -212,7 +225,9 @@ async function renderFullVideo() {
 
     if ((frame + 1) % 60 === 0 || frame === TOTAL_FRAMES - 1) {
       const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-      console.log(`  Frame ${frame + 1}/${TOTAL_FRAMES} (${(((frame + 1) / TOTAL_FRAMES) * 100).toFixed(0)}%) — ${elapsed}s`);
+      console.log(
+        `  Frame ${frame + 1}/${TOTAL_FRAMES} (${(((frame + 1) / TOTAL_FRAMES) * 100).toFixed(0)}%) — ${elapsed}s`
+      );
     }
   }
 
