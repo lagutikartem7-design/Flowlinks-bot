@@ -138,6 +138,41 @@ def extract_banner_parts():
     text2_mask = poly_mask((H, W), text2_poly, blur_sigma=1.2)
     meta["parts"]["text_subtitle"] = save_trimmed_rgba(rgba_text, text2_mask, "text_subtitle.png")
 
+    # 3b. Individual sheared glyph/word slices for kinetic per-letter & per-word motion design!
+    # Italic slant: top (y=325) is ~30px right of bottom (y=505) -> dx = +0.165 * (505 - y)
+    def sheared_band_mask(y_top, y_bot, x_mid_left, x_mid_right, y_mid):
+        sl = 0.165
+        pts = [
+            (x_mid_left + sl * (y_mid - y_top), y_top),
+            (x_mid_right + sl * (y_mid - y_top), y_top),
+            (x_mid_right + sl * (y_mid - y_bot), y_bot),
+            (x_mid_left + sl * (y_mid - y_bot), y_bot),
+        ]
+        return poly_mask((H, W), pts, blur_sigma=1.0)
+
+    # Convert local x_mid from text_flowlinks (origin x = meta["parts"]["text_flowlinks"]["x"]) to full image x:
+    t1_ox = meta["parts"]["text_flowlinks"]["x"]
+    t1_ymid = meta["parts"]["text_flowlinks"]["y"] + meta["parts"]["text_flowlinks"]["height"] * 0.5
+    fl_cuts = [0, 74, 108, 174, 272, 332, 368, 435, 502, 565, 641]
+    fl_names = ["F", "l", "o", "w", "L", "i", "n", "k", "s", "dash"]
+    meta["parts"]["flowlinks_glyphs"] = []
+    for idx, gname in enumerate(fl_names):
+        gm = text1_mask * sheared_band_mask(305, 512, t1_ox + fl_cuts[idx], t1_ox + fl_cuts[idx + 1], t1_ymid)
+        ginfo = save_trimmed_rgba(rgba_text, gm, f"glyph_fl_{idx}_{gname}.png")
+        ginfo["glyph"] = gname
+        meta["parts"]["flowlinks_glyphs"].append(ginfo)
+
+    t2_ox = meta["parts"]["text_subtitle"]["x"]
+    t2_ymid = meta["parts"]["text_subtitle"]["y"] + meta["parts"]["text_subtitle"]["height"] * 0.5
+    sub_cuts = [0, 268, 323, 597]
+    sub_names = ["reklama", "v", "telegram"]
+    meta["parts"]["subtitle_words"] = []
+    for idx, wname in enumerate(sub_names):
+        wm = text2_mask * sheared_band_mask(512, 658, t2_ox + sub_cuts[idx], t2_ox + sub_cuts[idx + 1], t2_ymid)
+        winfo = save_trimmed_rgba(rgba_text, wm, f"word_sub_{idx}_{wname}.png")
+        winfo["word"] = wname
+        meta["parts"]["subtitle_words"].append(winfo)
+
     # 4. Atom Logo Parts Decomposition (x: 750..1532, y: 50..850)
     # Let's define precise masks for:
     #   - Core letter F (two metallic segments separated where front ring1 crosses, plus reconstructed bridge)

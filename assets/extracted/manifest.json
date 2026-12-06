@@ -26,6 +26,114 @@
         "width": 597,
         "height": 153
       },
+      "flowlinks_glyphs": [
+        {
+          "file": "assets/extracted/glyph_fl_0_F.png",
+          "x": 189,
+          "y": 335,
+          "width": 97,
+          "height": 184,
+          "glyph": "F"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_1_l.png",
+          "x": 252,
+          "y": 335,
+          "width": 64,
+          "height": 183,
+          "glyph": "l"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_2_o.png",
+          "x": 275,
+          "y": 343,
+          "width": 104,
+          "height": 177,
+          "glyph": "o"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_3_w.png",
+          "x": 342,
+          "y": 338,
+          "width": 142,
+          "height": 180,
+          "glyph": "w"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_4_L.png",
+          "x": 447,
+          "y": 338,
+          "width": 74,
+          "height": 180,
+          "glyph": "L"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_5_i.png",
+          "x": 499,
+          "y": 341,
+          "width": 74,
+          "height": 178,
+          "glyph": "i"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_6_n.png",
+          "x": 535,
+          "y": 378,
+          "width": 97,
+          "height": 141,
+          "glyph": "n"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_7_k.png",
+          "x": 602,
+          "y": 339,
+          "width": 103,
+          "height": 180,
+          "glyph": "k"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_8_s.png",
+          "x": 669,
+          "y": 378,
+          "width": 88,
+          "height": 142,
+          "glyph": "s"
+        },
+        {
+          "file": "assets/extracted/glyph_fl_9_dash.png",
+          "x": 765,
+          "y": 424,
+          "width": 65,
+          "height": 46,
+          "glyph": "dash"
+        }
+      ],
+      "subtitle_words": [
+        {
+          "file": "assets/extracted/word_sub_0_reklama.png",
+          "x": 186,
+          "y": 505,
+          "width": 285,
+          "height": 146,
+          "word": "reklama"
+        },
+        {
+          "file": "assets/extracted/word_sub_1_v.png",
+          "x": 436,
+          "y": 505,
+          "width": 91,
+          "height": 141,
+          "word": "v"
+        },
+        {
+          "file": "assets/extracted/word_sub_2_telegram.png",
+          "x": 510,
+          "y": 505,
+          "width": 273,
+          "height": 152,
+          "word": "telegram"
+        }
+      ],
       "atom_ring2_left": {
         "file": "assets/extracted/atom_ring2_left.png",
         "x": 762,

@@ -38,7 +38,22 @@ async function loadAllAssets() {
 
   const assets = {};
   for (const [key, info] of Object.entries(parts)) {
+    if (Array.isArray(info)) continue;
     assets[key] = await loadImage(path.resolve(__dirname, "..", info.file));
+  }
+  if (Array.isArray(parts.flowlinks_glyphs)) {
+    for (let i = 0; i < parts.flowlinks_glyphs.length; i++) {
+      assets[`glyph_fl_${i}`] = await loadImage(
+        path.resolve(__dirname, "..", parts.flowlinks_glyphs[i].file)
+      );
+    }
+  }
+  if (Array.isArray(parts.subtitle_words)) {
+    for (let w = 0; w < parts.subtitle_words.length; w++) {
+      assets[`word_sub_${w}`] = await loadImage(
+        path.resolve(__dirname, "..", parts.subtitle_words[w].file)
+      );
+    }
   }
   assets.bot_avatar_circle = await loadImage(
     path.resolve(__dirname, "..", manifest.telegram.bot_avatar_circle)
@@ -135,7 +150,7 @@ async function renderPreviewStills() {
   const outDir = "/tmp/flowlinks_stills";
   fs.mkdirSync(outDir, { recursive: true });
 
-  const sampleTimes = [0.42, 1.05, 1.85, 2.52, 3.65, 4.60, 5.45, 6.45];
+  const sampleTimes = [0.22, 0.78, 1.35, 2.52, 3.65, 4.60, 5.45, 6.45];
   for (const t of sampleTimes) {
     renderCompositeFrame(mainCtx, scene1Canvas, scene1Ctx, assets, manifest, t);
     const fname = path.join(outDir, `pro_${t.toFixed(2).replace(".", "_")}s.jpg`);
