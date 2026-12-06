@@ -64,15 +64,15 @@ const HTML = `<!DOCTYPE html>
 </head>
 <body>
   <div class="header">
-    <h1>FlowLinks — Реклама в телеграм (1920×1080 • 60fps • Kinetic + Studio SFX)</h1>
-    <p>H.264 High Profile + AAC 320kbps Stereo • 7.65s • 6.10 MB • @FlowLinks_Bot (нажмите 🔊 в плеере для звука)</p>
+    <h1>FlowLinks — Реклама в телеграм (1920×1080 • 60fps • 3D Kinetic v4 + Studio SFX)</h1>
+    <p>H.264 High Profile + AAC 320kbps Stereo • 7.65s • 5.98 MB • @FlowLinks_Bot (нажмите 🔊 в плеере для звука)</p>
   </div>
   <div class="player-wrap">
     <video src="/video.mp4" controls loop playsinline></video>
   </div>
   <div class="actions">
     <a class="btn" href="/download/flowlinks_banner_16x9.mp4" download="flowlinks_banner_16x9.mp4">
-      ⬇ Скачать flowlinks_banner_16x9.mp4 со звуком (6.10 MB)
+      ⬇ Скачать flowlinks_banner_16x9.mp4 со звуком (5.98 MB)
     </a>
   </div>
 </body>

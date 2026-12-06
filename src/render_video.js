@@ -29,6 +29,11 @@ function registerFonts() {
   GlobalFonts.registerFromPath(path.join(fontsDir, "Inter-Bold.ttf"), "InterBold");
   GlobalFonts.registerFromPath(path.join(fontsDir, "Inter-ExtraBold.ttf"), "InterExtraBold");
   GlobalFonts.registerFromPath(path.join(fontsDir, "Montserrat-Bold.ttf"), "MontserratBold");
+  GlobalFonts.registerFromPath(path.join(fontsDir, "Montserrat-ExtraBold.ttf"), "MontserratExtraBold");
+  GlobalFonts.registerFromPath(path.join(fontsDir, "Montserrat-Black.ttf"), "MontserratBlack");
+  GlobalFonts.registerFromPath(path.join(fontsDir, "Montserrat-Italic-Bold.ttf"), "MontserratItalicBold");
+  GlobalFonts.registerFromPath(path.join(fontsDir, "Montserrat-Italic-ExtraBold.ttf"), "MontserratItalicExtraBold");
+  GlobalFonts.registerFromPath(path.join(fontsDir, "Montserrat-Italic-Black.ttf"), "MontserratItalicBlack");
 }
 
 async function loadAllAssets() {
@@ -150,7 +155,7 @@ async function renderPreviewStills() {
   const outDir = "/tmp/flowlinks_stills";
   fs.mkdirSync(outDir, { recursive: true });
 
-  const sampleTimes = [0.22, 0.78, 1.35, 2.52, 3.65, 4.60, 5.45, 6.45];
+  const sampleTimes = [0.65, 0.92, 1.20, 2.38, 3.65, 4.60, 5.35, 6.45];
   for (const t of sampleTimes) {
     renderCompositeFrame(mainCtx, scene1Canvas, scene1Ctx, assets, manifest, t);
     const fname = path.join(outDir, `pro_${t.toFixed(2).replace(".", "_")}s.jpg`);

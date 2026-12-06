@@ -260,18 +260,38 @@ function renderTelegramSearchScene(ctx, assets, localT, globalT) {
 
   let cursorX = textX;
   if (typed.count > 0) {
-    ctx.font = "500 37px InterMedium";
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillText(typed.text, textX, textBaselineY);
-    const metrics = ctx.measureText(typed.text);
-    cursorX = textX + metrics.width + 3;
+      // Per-character kinetic cascade inside the search bar (newest letters pop & settle smoothly!)
+      ctx.font = "500 37px InterMedium";
+      let charX = textX;
+      let botStartX = textX;
+      for (let c = 0; c < typed.count; c++) {
+        if (c === 11) botStartX = charX;
+        const ch = TARGET_QUERY[c];
+        const chAge = Math.max(0, globalT - GLOBAL_KEY_TIMES[c]);
+        const chPop = easeOutQuint(clamp(chAge / 0.14, 0, 1));
+        const cw = ctx.measureText(ch).width;
+        ctx.save();
+        ctx.globalAlpha *= clamp(chAge / 0.06, 0.25, 1);
+        ctx.translate(charX + cw * 0.5, textBaselineY - 12);
+        const sPop = lerp(1.24, 1.0, chPop);
+        ctx.scale(sPop, sPop);
+        // Subtle icy highlight on "@" and newly typed key!
+        const freshGlow = Math.exp(-chAge * 14.0);
+        if (freshGlow > 0.08) {
+          ctx.shadowColor = `rgba(135, 175, 255, ${0.65 * freshGlow})`;
+          ctx.shadowBlur = 10 * freshGlow;
+        }
+        ctx.fillStyle = ch === "@" ? "#9BB2FF" : "#FFFFFF";
+        ctx.fillText(ch, -cw * 0.5, 12 + lerp(5, 0, chPop));
+        ctx.restore();
+        charX += cw;
+      }
+      cursorX = charX + 3;
 
-    // Reference subtle active underline under "Bot"
+    // Reference subtle active underline strictly under "Bot"
     if (typed.count >= 12) {
-      const prefixW = ctx.measureText("@FlowLinks_").width;
-      const suffixW = ctx.measureText(typed.text.slice(11)).width;
       ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
-      ctx.fillRect(textX + prefixW, textBaselineY + 5, suffixW, 2.5);
+      ctx.fillRect(botStartX, textBaselineY + 5, charX - botStartX, 2.5);
     }
   }
 
@@ -395,40 +415,64 @@ function renderTelegramSearchScene(ctx, assets, localT, globalT) {
       ctx.restore();
     }
 
-    // Bot Circular Avatar (`bot_avatar_circle`)
+    // Bot Circular Avatar (`bot_avatar_circle`) — living dynamic rotation & pulse on reveal + click!
     const avSize = 116;
     const avX = rowX + 14;
     const avY = rowY + (rowH - avSize) * 0.5;
-    const avScale = lerp(0.74, 1.0, resSpring) + 0.025 * postClickGlow;
+    const avScale = lerp(0.72, 1.0, resSpring) + 0.035 * postClickGlow;
+    const avSpin = lerp(-24, 0, easeOutQuint(progress(globalT, resStart, resStart + 0.65))) + Math.sin(globalT * 2.2) * 1.4;
 
     ctx.save();
     ctx.translate(avX + avSize * 0.5, avY + avSize * 0.5);
+    ctx.rotate((avSpin * Math.PI) / 180);
     ctx.scale(avScale, avScale);
 
-    ctx.shadowColor = `rgba(150, 190, 255, ${0.28 + 0.25 * postClickGlow})`;
-    ctx.shadowBlur = 20 + 10 * postClickGlow;
+    ctx.shadowColor = `rgba(145, 192, 255, ${0.32 + 0.34 * postClickGlow})`;
+    ctx.shadowBlur = 22 + 14 * postClickGlow;
     ctx.drawImage(assets.bot_avatar_circle, -avSize * 0.5, -avSize * 0.5, avSize, avSize);
 
     ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.arc(0, 0, avSize * 0.5 - 0.5, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.20 + 0.22 * postClickGlow})`;
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = `rgba(215, 235, 255, ${0.26 + 0.34 * postClickGlow})`;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.restore();
 
-    // Result Title: "FlowLinks - Реклама в телеграм"
+    // Result Title: "FlowLinks - Реклама в телеграм" — crisp staggered word reveal inside the card!
     const titleX = avX + avSize + 30;
     const titleY = rowY + 67;
-    ctx.font = "700 36px InterBold";
-    ctx.fillStyle = "#F7F8FA";
-    ctx.fillText("FlowLinks - Реклама в телеграм", titleX, titleY);
+    const tReveal1 = easeOutQuint(progress(globalT, resStart + 0.05, resStart + 0.42));
+    const tReveal2 = easeOutQuint(progress(globalT, resStart + 0.14, resStart + 0.52));
 
-    // Result Subtitle: "1 258 пользователей"
+    ctx.save();
+    ctx.font = "700 36px InterBold";
+    ctx.globalAlpha *= tReveal1;
+    ctx.fillStyle = "#FFFFFF";
+    const part1Str = "FlowLinks - ";
+    ctx.fillText(part1Str, titleX + lerp(16, 0, tReveal1), titleY);
+    const part1W = ctx.measureText(part1Str).width;
+
+    ctx.globalAlpha = resFade * tReveal2;
+    ctx.fillStyle = postClickGlow > 0.1 ? "#E8F1FF" : "#F3F5F8";
+    ctx.fillText("Реклама в телеграм", titleX + part1W + lerp(20, 0, tReveal2), titleY);
+    ctx.restore();
+
+    // Result Subtitle: "1 258 пользователей" — animated smooth counter roll-up (980 -> 1 258) on pop!
     const subY = rowY + 115;
+    const subReveal = easeOutQuint(progress(globalT, resStart + 0.18, resStart + 0.58));
+    const countP = easeOutQuint(progress(globalT, resStart + 0.12, resStart + 0.78));
+    const curUsers = Math.round(lerp(980, 1258, countP));
+    const formattedUsers = curUsers >= 1000
+      ? `${Math.floor(curUsers / 1000)} ${String(curUsers % 1000).padStart(3, "0")}`
+      : String(curUsers);
+
+    ctx.save();
+    ctx.globalAlpha *= subReveal;
     ctx.font = "400 31px InterRegular";
-    ctx.fillStyle = postClickGlow > 0.1 ? "#A5B4D4" : "#8B8D94";
-    ctx.fillText("1 258 пользователей", titleX, subY);
+    ctx.fillStyle = postClickGlow > 0.1 ? "#A8BAEB" : "#8B8D94";
+    ctx.fillText(`${formattedUsers} пользователей`, titleX + lerp(14, 0, subReveal), subY);
+    ctx.restore();
 
     // STRICTLY NO blue unread/message counter badge ("2" / "соо") on the right!
 

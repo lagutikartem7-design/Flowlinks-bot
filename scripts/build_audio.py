@@ -182,39 +182,40 @@ def build_master_audio():
     place_stereo(sfx, s_shine, 0.16, gain=0.28, pan=-0.30, max_dur=0.55)
     place_stereo(sfx, s_pop0, 0.15, gain=0.38, pan=-0.35, max_dur=0.35)
 
-    # 2. Kinetic Per-Letter Typography Cascade ("F-l-o-w-L-i-n-k-s -" @ 0.48s..0.95s + Subtitle @ 0.72s..1.10s)
-    # Silky velvet/sleeve swishes + micro-air ticks as letters flip out of the glowing beam
+    # 2. Kinetic Per-Letter Typography Cascade (ALL 26 letters across "FlowLinks -" @ 0.40s..0.78s & "Реклама в телеграм" @ 0.68s..1.08s)
+    # Silky velvet/sleeve swishes + crisp micro-air ticks synced to individual 3D chrome letter unfolds!
     s_velvet = render_earshot_sfx("swipe/velvet", "txt_velvet", seed=21)
     s_sleeve = render_earshot_sfx("whoosh_fast/sleeve", "txt_sleeve", seed=22)
     s_glide = render_earshot_sfx("swipe/glide", "txt_glide", seed=23)
-    place_stereo(sfx, s_velvet, 0.48, gain=0.44, pan=-0.30)
-    place_stereo(sfx, s_sleeve, 0.64, gain=0.36, pan=-0.10)
-    place_stereo(sfx, s_glide, 0.78, gain=0.40, pan=-0.15)
+    place_stereo(sfx, s_velvet, 0.40, gain=0.45, pan=-0.34)
+    place_stereo(sfx, s_sleeve, 0.60, gain=0.38, pan=-0.16)
+    place_stereo(sfx, s_glide, 0.76, gain=0.42, pan=-0.08)
 
-    for g_idx in range(5):
+    for g_idx in range(8):
         s_ht = render_earshot_sfx("pro_hover_tick/air", f"glyph_tick_{g_idx}", seed=30 + g_idx)
-        place_stereo(sfx, s_ht, 0.50 + g_idx * 0.075, gain=0.16, pan=-0.32 + g_idx * 0.08)
+        place_stereo(sfx, s_ht, 0.42 + g_idx * 0.068, gain=0.15, pan=-0.36 + g_idx * 0.06)
 
-    # 3. 3D Atom Core & Orbital Rings Assembly (1.18s .. 2.45s)
-    # Physical latch snap + warm sub thud for Core F (1.24s) & Core L (1.44s)
+    # 3. 3D Atom Quantum Singularity (1.14s) + Core F/L Magnetic Locks (1.18s & 1.38s) + Gyroscopic Rings (1.48s..2.38s)
+    s_sing = render_earshot_sfx("shine/air", "core_singularity", seed=40)
     s_latch1 = render_earshot_sfx("lock/latch", "core_f_latch", seed=41)
     s_thud1 = render_earshot_sfx("cut_hit/sub", "core_f_sub", seed=42)
     s_latch2 = render_earshot_sfx("lock/latch", "core_l_latch", seed=43, bright=0.35)
     s_thud2 = render_earshot_sfx("pro_pop_in/deep", "core_l_pop", seed=44)
-    place_stereo(sfx, s_latch1, 1.24, gain=0.34, pan=0.18)
-    place_stereo(sfx, s_thud1, 1.24, gain=0.42, pan=0.12)
-    place_stereo(sfx, s_latch2, 1.44, gain=0.34, pan=0.32)
-    place_stereo(sfx, s_thud2, 1.44, gain=0.42, pan=0.28)
+    place_stereo(sfx, s_sing, 1.12, gain=0.30, pan=0.22, max_dur=0.48)
+    place_stereo(sfx, s_latch1, 1.18, gain=0.35, pan=0.18)
+    place_stereo(sfx, s_thud1, 1.18, gain=0.44, pan=0.12)
+    place_stereo(sfx, s_latch2, 1.38, gain=0.35, pan=0.32)
+    place_stereo(sfx, s_thud2, 1.38, gain=0.44, pan=0.28)
 
-    # Gyroscopic orbital rings sweeping around the core (1.54s, 1.78s) + glassy lock sting (2.34s)
+    # Gyroscopic orbital rings sweeping around the core (1.48s, 1.84s) + glassy lock sting & dual comets (2.34s)
     s_ring_w1 = render_earshot_sfx("whoosh_big/thump_airy", "ring_w1", seed=51)
     s_ring_w2 = render_earshot_sfx("whoosh_fast/crisp", "ring_w2", seed=52)
     s_atom_lock = render_earshot_sfx("logo_sting/whoosh_glass", "atom_lock_glass", seed=53)
     s_atom_imp = render_earshot_sfx("pro_impact/air", "atom_lock_imp", seed=54)
-    place_stereo(sfx, s_ring_w1, 1.52, gain=0.42, pan=0.35, max_dur=0.72)
-    place_stereo(sfx, s_ring_w2, 1.82, gain=0.36, pan=0.15, max_dur=0.50)
-    place_stereo(sfx, s_atom_lock, 2.12, gain=0.36, pan=0.22, max_dur=1.05, fade_out=0.20)
-    place_stereo(sfx, s_atom_imp, 2.34, gain=0.44, pan=0.20, max_dur=0.75)
+    place_stereo(sfx, s_ring_w1, 1.48, gain=0.44, pan=0.35, max_dur=0.72)
+    place_stereo(sfx, s_ring_w2, 1.84, gain=0.38, pan=0.15, max_dur=0.52)
+    place_stereo(sfx, s_atom_lock, 2.12, gain=0.38, pan=0.22, max_dur=1.05, fade_out=0.20)
+    place_stereo(sfx, s_atom_imp, 2.34, gain=0.46, pan=0.20, max_dur=0.75)
 
     # 4. Reverse-Suck into Heavy Warp Transition -> Telegram Search UI (3.12s .. 3.98s)
     # `impact/suck` sucks air inward for ~0.45s then lands on a deep punchy hit right at the transition peak!
