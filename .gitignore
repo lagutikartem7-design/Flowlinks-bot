@@ -1,0 +1,10 @@
+.env
+*.session
+*.session-journal
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+.venv/
+venv/
+.DS_Store
