@@ -14,7 +14,7 @@ from loguru import logger
 from app.config import settings
 from app.db import Database
 from app.osint.client import OSINTClient
-from app.osint.formatter import format_card, format_history
+from app.osint.formatter import format_card, format_history, format_username_links
 from app.osint.gifts import get_gifts
 from app.osint.profile import get_profile
 from app.osint.resolver import parse_target
@@ -24,7 +24,7 @@ dp = Dispatcher()
 osint = OSINTClient()
 db = Database(settings.db_path)
 # Связь кнопок с запросом конкретного пользователя, не с последним запросом.
-results: set[tuple[int, int]] = set()
+results: dict[tuple[int, int], str] = {}
 
 
 def allowed(user_id: int, chat_type: str) -> bool:
@@ -37,7 +37,7 @@ def keyboard(user_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="🎁 Подарки", callback_data=f"gifts:{user_id}"),
         InlineKeyboardButton(text="🕘 История", callback_data=f"history:{user_id}"),
-    ]])
+    ], [InlineKeyboardButton(text="🌐 Проверить ник", callback_data=f"links:{user_id}")]])
 
 
 @dp.message(CommandStart())
@@ -72,7 +72,7 @@ async def lookup(message: Message) -> None:
             return
         await db.save_snapshot(profile)
         history = await db.get_history(profile["user_id"])
-        results.add((message.from_user.id, profile["user_id"]))
+        results[(message.from_user.id, profile["user_id"])] = profile.get("username") or ""
         await status.edit_text(format_card(profile, history=history), reply_markup=keyboard(profile["user_id"]))
         if profile.get("photo_bytes"):
             await message.answer_photo(BufferedInputFile(profile["photo_bytes"], filename="avatar.jpg"))
@@ -81,7 +81,7 @@ async def lookup(message: Message) -> None:
         await status.edit_text("⚠️ Не удалось получить данные. Попробуйте позже.")
 
 
-@dp.callback_query(F.data.regexp(r"^(gifts|history):\d+$"))
+@dp.callback_query(F.data.regexp(r"^(gifts|history|links):\d+$"))
 async def details(callback) -> None:
     if not callback.message or not allowed(callback.from_user.id, callback.message.chat.type):
         await callback.answer("Нет доступа", show_alert=True)
@@ -94,6 +94,8 @@ async def details(callback) -> None:
     await callback.answer()
     if action == "history":
         await callback.message.answer(format_history(await db.get_history(user_id)))
+    elif action == "links":
+        await callback.message.answer(format_username_links(results[(callback.from_user.id, user_id)]))
     else:
         gifts = await get_gifts(osint, user_id)
         lines = ["🎁 <b>Подарки в профиле</b>"]

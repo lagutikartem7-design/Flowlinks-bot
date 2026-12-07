@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 
 def _esc(s: str) -> str:
@@ -31,7 +32,9 @@ def format_card(profile: dict, gifts: dict | None = None, history: list[dict] | 
     lines = [
         "🕵️ <b>OSINT PRO — карточка</b>",
         "",
-        f"👤 <b>{_esc(full_name)}</b> {flags_str}",
+        f"👤 <b>Имя профиля: {_esc(full_name)}</b> {flags_str}",
+        f"Имя: {_esc(first or 'не указано')}",
+        f"Фамилия: {_esc(last or 'не указана')}",
         f"🔗 @{_esc(username)}" if username else "🔗 <i>без username</i>",
         f"🆔 <code>{user_id}</code>",
         f"📱 Телефон: <code>{_esc(phone)}</code>",
@@ -71,7 +74,7 @@ def format_card(profile: dict, gifts: dict | None = None, history: list[dict] | 
                 lines.append(f"• @{_esc(u)}")
 
     lines.append("")
-    lines.append("<i>Доступность полей зависит от настроек приватности Telegram.</i>")
+    lines.append("<i>Имя профиля может быть вымышленным. Отчество и паспортные ФИО Telegram не подтверждает. Доступность зависит от настроек приватности.</i>")
     return "\n".join(lines)
 
 
@@ -95,4 +98,20 @@ def format_crossplatform(results: list[dict]) -> str:
         lines.append(f"{mark} { _esc(r['site'])} — <a href=\"{_esc(r['url'])}\">открыть</a>")
     lines.append("")
     lines.append("<i>✅ = вероятно занят, ⬜ = свободен/не найден</i>")
+    return "\n".join(lines)
+
+
+def format_username_links(username: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", username or ""):
+        return "🌐 У профиля нет подходящего username для проверки."
+    templates = [("GitHub", "https://github.com/{}"),
+                 ("Reddit", "https://www.reddit.com/user/{}/"),
+                 ("TikTok", "https://www.tiktok.com/@{}"),
+                 ("Instagram", "https://www.instagram.com/{}/"),
+                 ("YouTube", "https://www.youtube.com/@{}")]
+    lines = ["🌐 <b>Проверка такого же ника</b>", ""]
+    for name, template in templates:
+        url = template.format(username)
+        lines.append(f'• <a href="{html.escape(url, quote=True)}">{name}</a>')
+    lines.append("\n<i>Ссылки не проверены: профиль может не существовать. Одинаковый ник не подтверждает личность.</i>")
     return "\n".join(lines)
