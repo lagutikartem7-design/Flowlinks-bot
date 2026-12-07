@@ -67,3 +67,21 @@ async def test_gifts_uses_current_request_signature():
             return Client()
     result = await get_gifts(Wrapper(), 123)
     assert result["gifts"][0]["title"] == "Rose"
+
+@pytest.mark.asyncio
+async def test_gift_link_and_visible_sender():
+    class Client:
+        get_input_entity = AsyncMock(return_value=types.InputPeerUser(123, 456))
+        async def __call__(self, request):
+            sender = types.User(id=22, username="sender_name")
+            gifts = [SimpleNamespace(gift=SimpleNamespace(title="Rose", slug="Rose-123"), from_id=types.PeerUser(22), name_hidden=False),
+                     SimpleNamespace(gift=SimpleNamespace(title="Other", slug="evil/slug"), from_id=types.PeerUser(22), name_hidden=True)]
+            return SimpleNamespace(gifts=gifts, users=[sender], count=2, next_offset=None)
+    class Wrapper:
+        async def connect(self):
+            return Client()
+    result = await get_gifts(Wrapper(), 123)
+    assert result["gifts"][0]["url"] == "https://t.me/nft/Rose-123"
+    assert result["gifts"][0]["sender"] == "@sender_name"
+    assert result["gifts"][1]["url"] is None
+    assert result["gifts"][1]["sender"] is None

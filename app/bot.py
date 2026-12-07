@@ -96,11 +96,20 @@ async def details(callback) -> None:
         await callback.message.answer(format_history(await db.get_history(user_id)))
     else:
         gifts = await get_gifts(osint, user_id)
-        lines = ["🎁 <b>Доступные подарки</b>"]
-        for gift in gifts.get("gifts", [])[:30]:
-            lines.append("• " + html.escape(str(gift.get("title") or "Подарок")))
-        if len(lines) == 1:
-            lines.append(html.escape(gifts.get("note") or "Нет доступных подарков."))
+        lines = ["🎁 <b>Подарки в профиле</b>"]
+        shown = gifts.get("gifts", [])[:15]
+        for gift in shown:
+            title = html.escape(str(gift.get("title") or "Подарок")[:120])
+            url = gift.get("url")
+            line = f'• <a href="{html.escape(url, quote=True)}">{title}</a>' if url else "• " + title
+            if gift.get("sender"):
+                line += " — от " + html.escape(gift["sender"])
+            lines.append(line)
+        if not shown:
+            lines.append(html.escape(gifts.get("note") or "Нет подарков, доступных этой сессии."))
+        elif len(gifts.get("gifts", [])) > len(shown) or gifts.get("has_more"):
+            lines.append("Показаны первые 15; полный список здесь не загружается.")
+        lines.append("\n<i>Это доступные подарки профиля, не история отправленных подарков.</i>")
         await callback.message.answer("\n".join(lines))
 
 
