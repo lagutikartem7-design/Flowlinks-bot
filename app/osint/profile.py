@@ -32,8 +32,7 @@ def _parse_status(user) -> str:
 async def get_profile(osint: OSINTClient, target: str) -> dict | None:
     """
     Резолвит username/ID в публичный профиль через MTProto.
-    Телефон возвращается ТОЛЬКО если он публичный (user.phone не пустой).
-    Скрытый номер Telegram не отдаёт — это ограничение платформы.
+    Номера телефонов не отображаются: доступ сессии не означает публичность.
     """
     client = await osint.connect()
     if client is None:
@@ -48,10 +47,12 @@ async def get_profile(osint: OSINTClient, target: str) -> dict | None:
     if not isinstance(entity, types.User):
         return {"error": "Это не юзер, а канал/группа/бот."}
 
-    # Полный профиль (био)
+    # Полный профиль (био и количество общих чатов, если доступно)
+    common_chats_count = None
     try:
         full = await client(functions.users.GetFullUserRequest(entity))
         bio = getattr(full.full_user, "about", "") or ""
+        common_chats_count = getattr(full.full_user, "common_chats_count", None)
     except Exception:
         bio = ""
 
@@ -76,6 +77,8 @@ async def get_profile(osint: OSINTClient, target: str) -> dict | None:
         "last_name": getattr(entity, "last_name", "") or "",
         "bio": bio,
         "phone": phone,  # пусто, если скрыт — так и должно быть
+        "common_chats_count": common_chats_count,
+        "verified": bool(getattr(entity, "verified", False)),
         "premium": bool(getattr(entity, "premium", False)),
         "bot": bool(getattr(entity, "bot", False)),
         "scam": bool(getattr(entity, "scam", False)),

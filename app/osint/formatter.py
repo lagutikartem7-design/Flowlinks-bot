@@ -18,6 +18,8 @@ def format_card(profile: dict, gifts: dict | None = None, history: list[dict] | 
     status = profile.get("status") or "—"
     premium = "⭐ Premium" if profile.get("premium") else "—"
     flags = []
+    if profile.get("verified"):
+        flags.append("✅ VERIFIED")
     if profile.get("scam"):
         flags.append("🚨 SCAM")
     if profile.get("fake"):
@@ -37,6 +39,9 @@ def format_card(profile: dict, gifts: dict | None = None, history: list[dict] | 
         f"🕐 Статус: {_esc(status)}",
         f"📝 Био: {_esc(bio)}",
     ]
+
+    if profile.get("common_chats_count") is not None:
+        lines.append(f"👥 Общих чатов с аккаунтом поиска: {int(profile['common_chats_count'])}")
 
     if gifts and gifts.get("gifts"):
         lines.append("")

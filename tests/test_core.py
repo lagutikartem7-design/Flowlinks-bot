@@ -44,12 +44,13 @@ async def test_profile_uses_full_user_and_does_not_expose_contacts():
         get_profile_photos = AsyncMock(return_value=[])
         async def __call__(self, request):
             assert isinstance(request, functions.users.GetFullUserRequest)
-            return SimpleNamespace(full_user=SimpleNamespace(about="A bio"))
+            return SimpleNamespace(full_user=SimpleNamespace(about="A bio", common_chats_count=2))
     class Wrapper:
         async def connect(self):
             return Client()
     profile = await get_profile(Wrapper(), "test_name")
     assert profile["bio"] == "A bio"
+    assert profile["common_chats_count"] == 2
     assert not profile["phone"]
 
 
