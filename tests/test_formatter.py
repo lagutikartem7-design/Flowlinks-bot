@@ -29,3 +29,17 @@ def test_links_are_only_candidates():
     assert 'https://github.com/test_user' in text
     assert 'не проверены' in text
     assert 'нет подходящего username' in format_username_links('bad/username')
+
+
+def test_history_shows_only_observed_changes_and_escapes_html():
+    history = [
+        {'username': 'newname', 'first_name': '<New>', 'created_at': '2026-12-07'},
+        {'username': 'newname', 'first_name': '<New>', 'created_at': '2026-12-06'},
+        {'username': 'oldname', 'first_name': 'Old', 'created_at': '2026-12-05'},
+    ]
+    text = format_history(history)
+    assert 'oldname → newname' in text
+    assert 'Old → &lt;New&gt;' in text
+    assert '2026-12-06' in text
+    assert '2026-12-07' not in text
+    assert 'не проверяет профиль автоматически' in text

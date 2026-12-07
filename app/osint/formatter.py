@@ -80,14 +80,31 @@ def format_card(profile: dict, gifts: dict | None = None, history: list[dict] | 
 
 def format_history(history: list[dict]) -> str:
     if not history:
-        return "📭 Истории пока нет. Сделай повторный пробив позже — бот сохранит снапшот."
-    lines = ["🕘 <b>История профиля</b>", ""]
-    for h in history[:15]:
-        lines.append(
-            f"• <code>{_esc(str(h.get('created_at', '')))}</code> — "
-            f"@{_esc(h.get('username') or '—')} | {_esc(h.get('first_name') or '')} "
-            f"{_esc(h.get('last_name') or '')}"
-        )
+        return "📭 Истории пока нет. Она появится после поисков этим ботом."
+    lines = ["🕘 <b>Замеченные изменения профиля</b>",
+             "<i>Только сохранённые при запросах снимки; время обнаружения указано в UTC.</i>", ""]
+    labels = (("username", "Ник"), ("first_name", "Имя"), ("last_name", "Фамилия"), ("bio", "Био"))
+    changes = 0
+    # history is newest first; compare each observation with the one before it.
+    for newer, older in zip(history, history[1:]):
+        parts = []
+        for key, label in labels:
+            new_value = newer.get(key) or ""
+            old_value = older.get(key) or ""
+            if new_value != old_value:
+                def display(value):
+                    value = str(value).replace("\n", " ")[:100] if value else "—"
+                    return _esc(value)
+                parts.append(f"{label}: {display(old_value)} → {display(new_value)}")
+        if parts:
+            date = _esc(str(newer.get("created_at") or "—"))
+            lines.append(f"• <code>{date}</code> — " + "; ".join(parts))
+            changes += 1
+            if changes >= 5:
+                break
+    if not changes:
+        lines.append("Изменений среди сохранённых снимков не замечено.")
+    lines.append("\n<i>Бот не знает историю до начала наблюдения и не проверяет профиль автоматически.</i>")
     return "\n".join(lines)
 
 
