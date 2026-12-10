@@ -2,3 +2,7 @@
 #journalBtn{font-size:16px}#choices{display:grid;gap:7px;margin:12px 0}#choices button{border:1px solid #9cad8c;background:#e4edce;color:#26381c;padding:10px;text-align:left;border-radius:6px;font-weight:800;font-size:12px}.status button{pointer-events:auto}.menu .primary+.primary{margin-left:8px;background:#f2f5e4}.card p{white-space:pre-line}.objective{max-width:440px}#minimap{top:82px}@media(pointer:coarse),(max-width:700px){#minimap{top:110px}.objective{max-width:63%}.card{max-height:90dvh;overflow:auto}.status button{width:34px;height:34px}}
 
 .camera-tip{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);color:#ffffffcb;background:#12251dbc;border-radius:6px;padding:7px 10px;font-size:10px;white-space:nowrap;transition:opacity 1s}.camera-tip.fade{opacity:0}@media(pointer:fine){.camera-tip{display:none}}
+
+.primary:disabled{opacity:.55;cursor:wait;box-shadow:none}.menu .model-status{font-size:11px;color:#d3e5c8;margin:10px 0 0}
+
+@media(max-width:420px){.mobile{left:10px;right:10px}.actions{gap:4px}.actions button{width:48px;height:48px}.actions .action{width:65px;height:65px}.joystick{width:95px;height:95px}.stick{left:23px;top:23px}}
