@@ -1,120 +1,42 @@
 'use strict';
-(() => {
-  const $ = id => document.getElementById(id), canvas = $('game'), ctx = canvas.getContext('2d');
-  const bg = new Image(); bg.src = 'assets/district.png';
-  const W = canvas.width, H = canvas.height, storage = 'shapel-simulator-v1';
-  const initial = () => ({x: 270, y: 515, angle: 0, nose: 1, pressure: 0, peas: 0, mushrooms: 0, score: 0, stage: 0, collected: [], started: false, bossHP: 3, won: false, grime: 0, puddleVisits: 0, cleaned: 0, blackouts: 0, health: 100, defeats: 0});
-  let state = initial(), keys = {}, locator = false, tick = 0, sound = false, lastSave = 0, cooldown = 0, bossCooldown = 0, messageTimer, puddleCooldown = 0, quipCooldown = 0, hitCooldown = 0, particles = [], lastFrame = 0;
-  try { const saved = JSON.parse(localStorage.getItem(storage)); if (saved && Number.isFinite(saved.x)) state = {...initial(), ...saved}; } catch (_) {}
-  const items = [
-    {id:'p1',type:'pea',x:370,y:295},{id:'p2',type:'pea',x:685,y:495},{id:'p3',type:'pea',x:890,y:260},
-    {id:'m1',type:'mush',x:530,y:300},{id:'m2',type:'mush',x:810,y:420},{id:'m3',type:'mush',x:330,y:425},
-    {id:'p4',type:'pea',x:1000,y:510},{id:'m4',type:'mush',x:640,y:190}
-  ];
-  const puddles = [{x:420,y:410,rx:58,ry:30},{x:740,y:265,rx:65,ry:30},{x:940,y:395,rx:54,ry:31}];
-  const fountain = {x:540,y:565};
-  const granny = {x:185,y:270,stun:0}, boss = {x:1010,y:155,stun:0};
-  const save = () => { try { localStorage.setItem(storage,JSON.stringify(state)); } catch (_) {} };
-  const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-  const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
-  function notify(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(messageTimer);messageTimer=setTimeout(()=>$('toast').classList.remove('show'),3000)}
-  function beep(freq=440){if(!sound)return;try{const AudioContext=window.AudioContext||window.webkitAudioContext;const ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=freq;g.gain.setValueAtTime(.025,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.15);o.onended=()=>ac.close()}catch(_){}}
-  function hud(){
-    $('healthNum').textContent=Math.round(state.health)+'%'; $('healthBar').style.width=state.health+'%';
-    $('pressureNum').textContent=Math.round(state.pressure)+'%'; $('pressureBar').style.width=state.pressure+'%';
-    $('pressureText').textContent=state.pressure>=70?'Осторожно: почти детонация!':state.pressure>=40?'Реактивный рывок готов.':'Всё спокойно. Пока что.';
-    $('noseNum').textContent=state.nose.toFixed(1)+'×'; $('noseBar').style.width=Math.min(100,(state.nose-1)*100+15)+'%';
-    $('grimeNum').textContent=Math.round(state.grime)+'%'; $('grimeBar').style.width=state.grime+'%';
-    $('grimeText').textContent=state.grime>=60?'Внимание: движется самостоятельная лужа.':state.grime>0?'Фонтанчик во дворе поможет отмыться.':'Чист как школьный журнал в июле.';
-    $('peaCount').textContent=state.peas; $('mushCount').textContent=state.mushrooms; $('score').textContent=state.score;
-    const title=['Дело о пропавшем горохе','Операция «Бабуля»','Холодный приём','Район спасён!'];
-    const desc=['Собери 3 банки горошка во дворе. Район рассчитывает на тебя. Наверное.','Подойди к бабуле у подъезда и поговори. Старайся не шуметь.','Найди Мороза у школы. Подойди и нажми действие три раза.','Горошек найден, мороз побеждён. А нос стал легендой района.'];
-    let stage=Math.min(state.stage,3);$('missionTitle').textContent=title[stage];$('missionText').textContent=desc[stage];
-    const value=stage===0?Math.min(state.peas,3):stage===1?0:stage===2?3-state.bossHP:3, max=stage===1?1:3;
-    $('missionCount').textContent=value+' / '+max;$('missionBar').style.width=(value/max*100)+'%';
-    $('hint').textContent=['Ищи светящиеся банки. Грибы увеличивают нос.','Бабуля слева, возле подъезда. Не подходи слишком шумно.','Мороз ждёт у школы справа вверху. Восстанавливай силы грибами.','Нажми «Начать заново», чтобы устроить ещё немного хаоса.'][stage];
-  }
-  function collect(){
-    if(dist(state,fountain)<85 && state.grime>0){state.grime=0;state.cleaned++;state.score+=10;notify('🚿 Чистота восстановлена. Репутация — не факт.');beep(750);hud();save();return}
-    let closest=items.filter(i=>!state.collected.includes(i.id)).sort((a,b)=>dist(state,a)-dist(state,b))[0];
-    if(closest && dist(state,closest)<75){
-      state.collected.push(closest.id);state.score+=10;burst(closest.x,closest.y,closest.type==='pea'?'#b5f66c':'#ffd199');
-      if(closest.type==='pea'){state.peas++;state.pressure=clamp(state.pressure+24,0,100);notify('🟢 Горошек найден! Давление растёт.');beep(450)}
-      else{state.mushrooms++;state.nose=Math.min(2.5,state.nose*1.1);notify('🍄 Шампиньон! Нос стал больше.');beep(600)}
-      if(state.peas>=3 && state.stage===0){state.stage=1;notify('✓ Горошек собран! Поговори с бабулей.')}
-      if(state.pressure>=100){state.pressure=15;state.score+=50;state.blackouts++;notify('💥 БЛЭКАУТ! Бабуля записала нос в подозреваемые.');}
-      hud();save();return;
-    }
-    if(dist(state,granny)<95 && state.stage===1){state.stage=2;state.score+=30;granny.stun=100;notify('🧹 Бабуля: «Иди к школе, герой!»');hud();save();return}
-    if(dist(state,boss)<105 && state.stage===2){
-      if(bossCooldown>0){notify('❄️ Мороз защищается! Подожди секунду.');return}
-      state.bossHP--;burst(boss.x,boss.y,'#d9f8ff',25);bossCooldown=80;boss.stun=40;state.score+=25;beep(240);
-      if(state.bossHP<=0){state.stage=3;state.won=true;state.score+=100;notify('🏆 Победа! Район запомнит этот нос.')}else notify('❄️ Мороз получил удар! Осталось: '+state.bossHP);
-      hud();save();return;
-    }
-    notify(state.stage===1?'Подойди ближе к бабуле.':state.stage===2?'Найди Мороза у школы справа вверху.':'Подойди ближе к предмету и нажми действие.');
-  }
-  function burst(x,y,color,count=15){for(let i=0;i<count;i++)particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:35+Math.random()*25,color})}
-  function boost(){if(cooldown>0)return;if(state.pressure<20){notify('Для рывка нужно 20% давления. Ищи горошек!');return}state.pressure-=20;burst(state.x,state.y,'#bded66',24);state.x=clamp(state.x+Math.cos(state.angle)*105,55,W-55);state.y=clamp(state.y+Math.sin(state.angle)*105,100,H-60);cooldown=60;state.score+=5;notify('💨 Реактивный рывок!');beep(190);hud();save()}
-  function rap(){if(!state.started)return;state.score+=5;granny.stun=170;notify('🎤 Я шёл за горохом — пришёл за успехом! Бабуля в шоке.');beep(110);hud();save()}
-  function toggleLocator(){if(!state.started)return;locator=!locator;$('locatorLabel').classList.toggle('on',locator);notify(locator?'◉ Локатор включён: ищи светящиеся припасы.':'Локатор выключен.')}
-  function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
-  function marker(x,y,text,color){ctx.font='bold 13px Arial';const width=ctx.measureText(text).width+22;ctx.fillStyle='#132723e8';ctx.beginPath();ctx.roundRect(x-width/2,y,width,25,5);ctx.fill();ctx.fillStyle=color;ctx.textAlign='center';ctx.fillText(text,x,y+17);ctx.textAlign='start'}
-  function person(x,y,kind){ctx.save();ctx.translate(x,y);ellipse(0,24,23,8,'#081a1980');if(kind==='granny'){ctx.fillStyle='#724a63';ctx.fillRect(-15,-6,30,29);ellipse(0,-19,15,16,'#e5c6a1');ctx.fillStyle='#d8d9ce';ctx.fillRect(-15,-31,30,8);ctx.strokeStyle='#caac67';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(20,-5);ctx.lineTo(32,35);ctx.stroke();ctx.fillStyle='#dfce81';ctx.fillRect(23,25,21,12)}else{ctx.fillStyle='#526b92';ctx.fillRect(-16,-6,32,32);ellipse(0,-20,15,16,'#ddc4ad');ctx.fillStyle='#b5ddef';ctx.fillRect(-16,-34,32,9);ctx.fillStyle='#bfeeff';ctx.fillRect(-28,0,11,20);ctx.fillRect(17,0,11,20)}ctx.restore()}
-  function draw(){
-    ctx.clearRect(0,0,W,H);ctx.fillStyle='#213a37';ctx.fillRect(0,0,W,H);
-    if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
-    ctx.fillStyle=locator?'rgba(13,30,25,.57)':'rgba(11,30,26,.25)';ctx.fillRect(0,0,W,H);
-    ctx.strokeStyle='#ffffff0c';ctx.lineWidth=1;for(let x=0;x<W;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
-    for(const p of puddles){ellipse(p.x,p.y,p.rx,p.ry,'#473c28bd');ellipse(p.x-10,p.y-5,p.rx*.55,p.ry*.35,'#8e76534d');if(locator)marker(p.x,p.y-50,'ОСТОРОЖНО: ЛУЖА','#eacb94')}
-    ellipse(fountain.x,fountain.y+12,33,13,'#112421aa');ellipse(fountain.x,fountain.y,26,13,'#78aeb3');ctx.fillStyle='#a4e2dd';ctx.fillRect(fountain.x-4,fountain.y-27,8,23);marker(fountain.x,fountain.y-62,'ФОНТАНЧИК · E','#c6f7f1');
-    for(const i of items){if(state.collected.includes(i.id))continue;let pulse=1+Math.sin(tick/22+i.x)*.12;ellipse(i.x,i.y+19,19,7,'#051e1b88');ellipse(i.x,i.y,24*pulse,24*pulse,i.type==='pea'?'#a8e66433':'#f8bf8133');ctx.font='29px sans-serif';ctx.textAlign='center';ctx.fillText(i.type==='pea'?'🟢':'🍄',i.x,i.y+9);if(locator)marker(i.x,i.y-42,i.type==='pea'?'ГОРОШЕК':'ГРИБ','#d5ff90');}
-    for(const p of particles){ctx.globalAlpha=Math.min(1,p.life/20);ellipse(p.x,p.y,3,3,p.color)}ctx.globalAlpha=1;
-    ctx.textAlign='start';person(granny.x,granny.y,'granny');marker(granny.x,granny.y-65,granny.stun>0?'БАБУЛЯ · ОГЛУШЕНА':'БАБУЛЯ', '#e5d4a0');
-    person(boss.x,boss.y,'boss');marker(boss.x,boss.y-65,state.stage>=2?'МОРОЗ · '+Math.max(0,state.bossHP)+' ♥':'МОРОЗ', '#c5e8f7');
-    ctx.save();ctx.translate(state.x,state.y);ellipse(0,23,25,9,'#06171599');ctx.rotate(state.angle);ctx.fillStyle='#162a21';ctx.beginPath();ctx.roundRect(-20,-18,41,36,13);ctx.fill();ctx.fillStyle='#6c914a';ctx.fillRect(-19,-13,15,26);ctx.fillStyle=state.grime>=60?'#756244':'#829866';ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();ctx.fillStyle='#e8b994';ctx.beginPath();ctx.arc(12,0,10,0,7);ctx.fill();ctx.fillStyle='#f3c4a3';ctx.beginPath();ctx.ellipse(20+state.nose*7,0,10*state.nose,6,0,0,7);ctx.fill();ctx.fillStyle='#26362d';ctx.beginPath();ctx.arc(14,-4,2,0,7);ctx.fill();ctx.restore();
-    marker(state.x,state.y-55,'НИКИТОСИК','#d9f7b6');
-    if(state.won){ctx.fillStyle='#111c18c9';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#c7f35b';ctx.font='bold 28px Arial';ctx.fillText('✳  МИССИЯ ВЫПОЛНЕНА  ✳',W/2,H/2-20);ctx.fillStyle='#fff';ctx.font='18px Arial';ctx.fillText('Район спасён. Нос — легенда.',W/2,H/2+22);ctx.textAlign='start'}
-  }
-  function loop(now){
-    const delta=lastFrame ? Math.min(2, (now-lastFrame)/16.667) : 1; lastFrame=now; tick+=delta;
-    if(state.started&&!state.won){
-      const dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
-      const dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
-      if(dx||dy){const len=Math.hypot(dx,dy),speed=(state.grime>=60?2.1:3)*delta;
-        state.x=clamp(state.x+dx/len*speed,50,W-50);state.y=clamp(state.y+dy/len*speed,100,H-55);state.angle=Math.atan2(dy,dx);
-        if(Math.random()<.08*delta)burst(state.x-20,state.y+10,'#d4d4a0',1);
-      }
-      puddleCooldown=Math.max(0,puddleCooldown-delta);quipCooldown=Math.max(0,quipCooldown-delta);
-      cooldown=Math.max(0,cooldown-delta);bossCooldown=Math.max(0,bossCooldown-delta);hitCooldown=Math.max(0,hitCooldown-delta);
-      granny.stun=Math.max(0,granny.stun-delta);boss.stun=Math.max(0,boss.stun-delta);
-      if(!puddleCooldown && puddles.some(p=>((state.x-p.x)/p.rx)**2+((state.y-p.y)/p.ry)**2<1)){
-        state.grime=clamp(state.grime+25,0,100);state.puddleVisits++;puddleCooldown=150;state.score+=5;burst(state.x,state.y,'#ab9060');
-        notify(state.grime>=60?'💩 Шапель — чемпион по грязи. Скорость снижена!':'💦 Шлёп! Лужа засчитала тебе поражение.');hud();save();
-      }
-      // The granny starts patrolling after the first objective. Her broom is dangerous.
-      if(state.stage>=1 && !granny.stun){
-        const d=dist(state,granny);
-        if(d<260&&d>1){granny.x+=((state.x-granny.x)/d)*1.05*delta;granny.y+=((state.y-granny.y)/d)*1.05*delta;}
-        if(d<38&&!hitCooldown){state.health=Math.max(0,state.health-20);hitCooldown=100;burst(state.x,state.y,'#ffc66c');
-          notify('🧹 Бабуля: «Разбегался, стратег!» −20 здоровья');beep(160);
-          if(state.health<=0){state.defeats++;state.health=100;state.grime=0;state.x=270;state.y=515;granny.x=185;granny.y=270;notify('🚑 Шапеля вернули к подъезду. План почти сработал!')}
-          hud();save();
-        }
-      }
-      if(state.stage===2 && !boss.stun && dist(state,boss)<65 && !hitCooldown){state.health=Math.max(0,state.health-15);hitCooldown=100;burst(state.x,state.y,'#bfeeff');notify('❄️ Мороз подморозил стратегию! −15 здоровья');if(state.health<=0){state.defeats++;state.health=100;state.x=270;state.y=515;notify('🚑 Отогрелись у подъезда. Попробуй снова!')}hud();save()}
-      if(Date.now()-lastSave>5000){save();lastSave=Date.now()}
-    }
-    particles=particles.filter(p=>p.life>0);for(const p of particles){p.x+=p.vx*delta;p.y+=p.vy*delta;p.vy+=.04*delta;p.life-=delta}
-    draw();requestAnimationFrame(loop)
-  }
-  document.addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k.startsWith('arrow')?'Arrow'+k.slice(5,6).toUpperCase()+k.slice(6):k]=true;if(!state.started)return;if(k==='e')collect();if(k===' ')boost();if(k==='l')toggleLocator();if(k==='r')rap()});
-  document.addEventListener('keyup',e=>{let k=e.key.toLowerCase();keys[k.startsWith('arrow')?'Arrow'+k.slice(5,6).toUpperCase()+k.slice(6):k]=false});window.addEventListener('blur',()=>keys={});
-  document.querySelectorAll('[data-dir]').forEach(btn=>{const map={up:'w',down:'s',left:'a',right:'d'},k=map[btn.dataset.dir];btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;btn.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(type=>btn.addEventListener(type,()=>keys[k]=false))});
-  $('mobileAction').onclick=()=>{if(state.started)collect()};$('mobileBoost').onclick=()=>{if(state.started)boost()};$('locator').onclick=toggleLocator;$('rap').onclick=rap;
-  $('start').onclick=()=>{state.started=true;$('intro').classList.add('hidden');hud();save();notify('Найди 3 банки горошка во дворе!')};
-  $('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'♫':'♪';notify(sound?'Звук включён':'Звук выключен')};
-  $('helpButton').onclick=()=>$('help').classList.remove('hidden');$('closeHelp').onclick=$('helpOk').onclick=()=>$('help').classList.add('hidden');$('help').onclick=e=>{if(e.target===$('help'))$('help').classList.add('hidden')};
-  $('reset').onclick=()=>{if(!confirm('Начать игру заново? Текущий прогресс будет удалён.'))return;state=initial();granny.stun=0;granny.x=185;granny.y=270;bossCooldown=0;hitCooldown=0;puddleCooldown=0;particles=[];locator=false;$('locatorLabel').classList.remove('on');$('intro').classList.remove('hidden');save();hud()};
-  if(state.started)$('intro').classList.add('hidden');hud();requestAnimationFrame(loop);
+(()=>{
+ const $=id=>document.getElementById(id), canvas=$('game'), c=canvas.getContext('2d'), W=1600,H=900;
+ const bg=new Image();bg.src='assets/district.png';const cover=new Image();cover.src='assets/cover.png';
+ const initial=()=>({x:240,y:650,angle:0,peas:0,mushrooms:0,hp:100,gas:0,dirt:0,score:0,stage:0,bossHp:3,taken:[],won:false});
+ let g=initial(), keys={}, joy={x:0,y:0}, live=false, modal=false, last=0, tick=0, hit=0,dashCooldown=0,rapCooldown=0,mudCooldown=0,bossCooldown=0,particles=[],toastTimer=0;
+ const granny={x:330,y:290,stun:0}, boss={x:1370,y:220,stun:0}, fountain={x:740,y:720};
+ const mud=[{x:470,y:610,r:70},{x:930,y:390,r:80},{x:1210,y:650,r:70}];
+ const items=[{id:0,x:440,y:360,type:'pea'},{id:1,x:790,y:530,type:'pea'},{id:2,x:1240,y:330,type:'pea'},{id:3,x:660,y:300,type:'mush'},{id:4,x:1110,y:550,type:'mush'},{id:5,x:280,y:480,type:'mush'},{id:6,x:990,y:190,type:'mush'},{id:7,x:1430,y:620,type:'pea'}];
+ let vw=1,vh=1,scale=1,ox=0,oy=0;const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ function resize(){const d=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;canvas.width=Math.floor(vw*d);canvas.height=Math.floor(vh*d);c.setTransform(d,0,0,d,0,0);scale=Math.min(vw/W,vh/H);ox=(vw-W*scale)/2;oy=(vh-H*scale)/2}addEventListener('resize',resize);resize();
+ function hud(){$('peas').textContent=Math.min(g.peas,3);$('mushrooms').textContent=g.mushrooms;$('score').textContent=g.score;for(const [id,v] of [['hp',g.hp],['gas',g.gas],['dirt',g.dirt]]){$(id+'Num').textContent=Math.round(v);$(id+'Bar').style.width=v+'%'}$('objective').textContent=['Собери 3 банки горошка','Поговори с бабулей','Победи Мороза: '+g.bossHp+' ♥','Район спасён!'][g.stage]}
+ function toast(t){$('toast').textContent=t;$('toast').classList.remove('hide');toastTimer=180}
+ function particlesAt(x,y,color,n=18){for(let i=0;i<n;i++){let a=Math.random()*6.3,v=1+Math.random()*5;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:35+Math.random()*25,color})}}
+ function ellipse(x,y,rx,ry,col){c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
+ function round(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+ function text(t,x,y,size=20,color='#fff',align='center'){c.font='900 '+size+'px system-ui, sans-serif';c.textAlign=align;c.fillStyle='#07150ed9';c.fillText(t,x+2,y+3);c.fillStyle=color;c.fillText(t,x,y)}
+ function person(x,y,type,phase){c.save();c.translate(x,y);ellipse(0,27,30,11,'#04130c88');const bob=Math.sin(phase*.15)*2;c.translate(0,bob);if(type==='hero'){round(-19,-6,38,35,12,'#314d30');round(-20,15,15,20,5,'#233425');round(5,15,15,20,5,'#233425');round(-22,-5,10,25,5,'#8eae70');round(12,-5,10,25,5,'#8eae70');ellipse(0,-18,19,20,'#f0bf91');round(-19,-38,38,14,7,'#476636');c.fillStyle='#1f3021';c.fillRect(-18,-26,36,5);c.save();c.rotate(clamp(Math.sin(g.angle)*.5,-.4,.4));ellipse(15,-16,13+Math.min(g.mushrooms,5)*2,7,'#ebaf81');c.restore();ellipse(5,-20,2.5,3,'#203020')}else if(type==='granny'){round(-21,-10,42,47,10,'#925075');ellipse(0,-24,18,19,'#edcfaa');round(-21,-41,42,14,7,'#e4e4dc');round(18,-6,6,43,3,'#c89a56');round(19,28,21,10,3,'#ddc17e')}else{round(-22,-10,44,45,10,'#426e9c');ellipse(0,-24,19,19,'#e8c7ac');round(-20,-41,40,13,6,'#c2f1ff');round(-33,-5,12,25,5,'#a4dbeb');round(21,-5,12,25,5,'#a4dbeb')}c.restore()}
+ function label(t,x,y,color='#e9f4d8'){c.font='bold 15px system-ui';let width=c.measureText(t).width+22;round(x-width/2,y-22,width,27,8,'#10251ce5');text(t,x,y-3,15,color)}
+ function draw(){c.clearRect(0,0,vw,vh);c.fillStyle='#182e24';c.fillRect(0,0,vw,vh);c.save();c.translate(ox,oy);c.scale(scale,scale);if(bg.complete&&bg.naturalWidth)c.drawImage(bg,0,0,W,H);else{c.fillStyle='#435b49';c.fillRect(0,0,W,H)}c.fillStyle='#12261e50';c.fillRect(0,0,W,H);
+ // Ground features with visible interaction points.
+ for(const p of mud){ellipse(p.x,p.y,p.r,p.r*.45,'#493323be');ellipse(p.x-p.r*.2,p.y-p.r*.08,p.r*.45,p.r*.13,'#b395604d')}
+ ellipse(fountain.x,fountain.y+12,38,13,'#0a191699');ellipse(fountain.x,fountain.y,31,14,'#66b8bc');round(fountain.x-5,fountain.y-35,10,32,4,'#b9f6f2');text('🚿',fountain.x,fountain.y-38,29);
+ for(const i of items){if(g.taken.includes(i.id))continue;let pulse=1+Math.sin(tick*.07+i.id)*.12;ellipse(i.x,i.y+24,22,9,'#061b1299');ellipse(i.x,i.y,32*pulse,32*pulse,i.type==='pea'?'#c5f75a45':'#ffb35c45');c.textAlign='center';c.font='38px system-ui';c.fillText(i.type==='pea'?'🥫':'🍄',i.x,i.y+12);}
+ for(const p of particles){c.globalAlpha=Math.max(0,Math.min(1,p.life/20));ellipse(p.x,p.y,5,5,p.color)}c.globalAlpha=1;
+ person(granny.x,granny.y,'granny',tick);label(granny.stun>0?'БАБУЛЯ · ОГЛУШЕНА':'БАБУЛЯ',granny.x,granny.y-55,'#ffe1ab');person(boss.x,boss.y,'boss',tick);label(g.stage===2?'МОРОЗ · '+g.bossHp+' ♥':'МОРОЗ',boss.x,boss.y-55,'#ccf4ff');person(g.x,g.y,'hero',tick);label('ШАПЕЛЬ',g.x,g.y-55,'#cfff85');
+ c.restore();}
+ function nearby(){let best=items.filter(i=>!g.taken.includes(i.id)).sort((a,b)=>dist(g,a)-dist(g,b))[0];if(best&&dist(g,best)<85)return {kind:'item',item:best,text:'✦ ЗАБРАТЬ '+(best.type==='pea'?'ГОРОШЕК':'ГРИБ')};if(dist(g,fountain)<100&&g.dirt>0)return{kind:'wash',text:'✦ ОТМЫТЬСЯ'};if(dist(g,granny)<100&&g.stage===1)return{kind:'granny',text:'✦ ПОГОВОРИТЬ С БАБУЛЕЙ'};if(dist(g,boss)<110&&g.stage===2)return{kind:'boss',text:'✦ АТАКОВАТЬ МОРОЗА'};return null}
+ function dialog(icon,label,title,message,cb){modal=true;$('dialogIcon').textContent=icon;$('dialogLabel').textContent=label;$('dialogTitle').textContent=title;$('dialogText').textContent=message;$('dialog').classList.remove('hide');$('dialogButton').onclick=()=>{$('dialog').classList.add('hide');modal=false;last=0;if(cb)cb()}}
+ function interact(){if(!live||modal)return;const n=nearby();if(!n){toast('Подойди к предмету, бабуле или фонтану!');return}if(n.kind==='item'){let i=n.item;g.taken.push(i.id);g.score+=10;particlesAt(i.x,i.y,i.type==='pea'?'#b9ff64':'#ffc687');if(i.type==='pea'){g.peas++;g.gas=clamp(g.gas+28,0,100);toast('🥫 Горошек найден. План надёжный, как пакет из пятёрочки.')}else{g.mushrooms++;toast('🍄 Шампиньон! Нос опять получил повышение.')}if(g.peas>=3&&g.stage===0){g.stage=1;dialog('🧹','МИССИЯ 1 ВЫПОЛНЕНА','Горошек нашёлся!','А вот и бабуля. Подойди к ней — кажется, она знает, где Мороз.') }}else if(n.kind==='wash'){g.dirt=0;g.score+=10;toast('🚿 Чист как дневник после каникул!')}else if(n.kind==='granny'){g.stage=2;granny.stun=180;g.score+=30;dialog('🧹','БАБУЛЯ У ПОДЪЕЗДА','Ну здравствуй, стратег!','Мороз ждёт у школы справа вверху. Дуй туда, пока я не передумала!')}else if(n.kind==='boss'){if(bossCooldown>0){toast('❄️ Мороз защищается. Подожди секунду!');return}bossCooldown=75;boss.stun=40;g.bossHp--;g.score+=30;particlesAt(boss.x,boss.y,'#b8efff',35);if(g.bossHp<=0){g.stage=3;g.won=true;dialog('🏆','МИССИЯ ВЫПОЛНЕНА','Район спасён!','Мороз повержен. Горошек найден. Репутация Шапеля — под вопросом. Счёт: '+g.score,()=>{live=false;$('hud').classList.add('hide');$('screen').classList.remove('hide');$('play').textContent='ИГРАТЬ ЕЩЁ ↗'})}else toast('❄️ Удар! У Мороза осталось '+g.bossHp+' ♥')}hud()}
+ function dash(){if(!live||modal)return;if(dashCooldown>0)return;if(g.gas<20){toast('💨 Нужно 20 давления! Ищи горошек.');return}g.gas-=20;particlesAt(g.x,g.y,'#b4f750',35);g.x=clamp(g.x+Math.cos(g.angle)*145,40,W-40);g.y=clamp(g.y+Math.sin(g.angle)*145,70,H-40);dashCooldown=60;g.score+=5;toast('💨 Реактивный Шапель!');hud()}
+ function rap(){if(!live||modal)return;if(rapCooldown>0){toast('🎤 Мегафон остывает!');return}rapCooldown=300;granny.stun=200;particlesAt(g.x,g.y,'#f6d35b',20);g.score+=5;toast('🎤 «Я шёл за горохом — вернулся с успехом!»');hud()}
+ function hurt(amount){if(hit>0)return;g.hp=clamp(g.hp-amount,0,100);hit=100;particlesAt(g.x,g.y,'#ffae76');toast('🧹 Ай! План не учитывал веник.');if(!g.hp){g.hp=100;g.dirt=0;g.x=240;g.y=650;granny.x=330;granny.y=290;dialog('🚑','БОЛЬНИЦА У ПОДЪЕЗДА','Почти получилось','Шапель очнулся у подъезда. Прогресс сохранён — попробуй ещё раз!')}hud()}
+ function frame(now){let dt=last?Math.min((now-last)/16.67,2):1;last=now;if(live&&!modal&&!g.won){tick+=dt;let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0)+joy.x,dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0)+joy.y;let len=Math.hypot(dx,dy);if(len>.1){let speed=(g.dirt>=60?2.6:4)*dt;g.x=clamp(g.x+dx/len*speed,35,W-35);g.y=clamp(g.y+dy/len*speed,70,H-35);g.angle=Math.atan2(dy,dx);if(Math.random()<.08)particlesAt(g.x,g.y+25,'#d8e6bc',1)}for(const obj of [granny,boss])obj.stun=Math.max(0,obj.stun-dt);hit=Math.max(0,hit-dt);dashCooldown=Math.max(0,dashCooldown-dt);rapCooldown=Math.max(0,rapCooldown-dt);mudCooldown=Math.max(0,mudCooldown-dt);bossCooldown=Math.max(0,bossCooldown-dt);
+ if(!mudCooldown&&mud.some(m=>dist(g,m)<m.r*.7)){g.dirt=clamp(g.dirt+25,0,100);mudCooldown=150;particlesAt(g.x,g.y,'#a47b50');toast(g.dirt>=60?'💩 Шапель замедлился. Ищи душ!':'💦 Шлёп! Лужа выиграла.');hud()}
+ if(g.stage>=1&&!granny.stun){let d=dist(g,granny);if(d<330&&d>1){granny.x+=(g.x-granny.x)/d*1.6*dt;granny.y+=(g.y-granny.y)/d*1.6*dt}if(d<43)hurt(20)}if(g.stage===2&&!boss.stun&&dist(g,boss)<55)hurt(15);
+ const n=nearby();$('prompt').classList.toggle('hide',!n);if(n)$('prompt').textContent=n.text;if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.add('hide')}
+ }particles=particles.filter(p=>p.life>0);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.04*dt;p.life-=dt}draw();requestAnimationFrame(frame)}
+ $('play').onclick=()=>{g=initial();granny.x=330;granny.y=290;granny.stun=0;hit=0;live=true;modal=false;$('screen').classList.add('hide');$('hud').classList.remove('hide');hud();toast('🥫 Собери горошек — он сияет во дворе!')};$('pause').onclick=()=>{if(!live||modal)return;dialog('⏸️','ПАУЗА','Переводим дух','Район никуда не убежит. Почти.')};$('action').onclick=interact;$('dash').onclick=dash;$('rap').onclick=rap;
+ addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(e.repeat)return;if(k==='e')interact();if(k===' ')dash();if(k==='r')rap()});addEventListener('keyup',e=>keys[e.key.length===1?e.key.toLowerCase():e.key]=false);addEventListener('blur',()=>{keys={};joy={x:0,y:0}});
+ const pad=$('joystick'),stick=$('stick');function move(e){const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,max=r.width*.32,d=Math.hypot(x,y),f=d>max?max/d:1;joy={x:x*f/max,y:y*f/max};stick.style.transform=`translate(${x*f}px,${y*f}px)`}pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);move(e)});pad.addEventListener('pointermove',e=>{if(pad.hasPointerCapture(e.pointerId))move(e)});function end(){joy={x:0,y:0};stick.style.transform='translate(0,0)'}pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);pad.addEventListener('lostpointercapture',end);requestAnimationFrame(frame);
 })();
