@@ -1,0 +1,5 @@
+Asset: sedan.glb from Car Kit 3.1 by Kenney
+License: Creative Commons Zero (CC0); original license text: LICENSE.txt
+Source mirror: https://github.com/Arslan12216775/kenney_car-kit/blob/153591d606970058a4d0e44aeadf435c2d3f89ed/Models/GLB%20format/sedan.glb
+License file from the same repository: https://github.com/Arslan12216775/kenney_car-kit/blob/153591d606970058a4d0e44aeadf435c2d3f89ed/License.txt
+The GLB includes its own color-map image. The game includes and loads this model locally; it does not request the source site at runtime.
