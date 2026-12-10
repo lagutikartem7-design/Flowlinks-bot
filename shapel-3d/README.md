@@ -20,4 +20,4 @@
 
 Из корня исходников запустите `python3 -m http.server 8080` и откройте `/shapel-3d/`. `python3 scripts/build_shapel_3d.py` пересобирает HTML и оба ZIP. Three.js и GLTFLoader 0.160.1 включены в `vendor/engine.js` по MIT: `vendor/THREE-LICENSE.txt`.
 
-`node tests/test_shapel_glb.cjs` разбирает GLB героя настоящим GLTFLoader и проверяет сохранность 116 мешей. `node tests/test_shapel_legend.cjs` проверяет сюжет, управление логикой машины, доставку, знакомство, прыжок и сохранения с имитацией DOM и Three.js. Настоящий рендер, мобильные жесты, частота кадров, совместимость и все коллизии на реальном устройстве не проверены.
+`node tests/test_shapel_glb.cjs` разбирает GLB героя настоящим GLTFLoader и проверяет сохранность 116 мешей. `node tests/test_shapel_legend.cjs` проверяет сюжет, управление логикой машины, доставку, знакомство, прыжок и сохранения с имитацией DOM и Three.js. Также выполнены автоматизированные проверки в Chromium с WebGL и эмуляцией касаний: подробности и ограничения — в `qa/TEST_REPORT.md`. Физический телефон, его FPS и все возможные коллизии не проверены.
