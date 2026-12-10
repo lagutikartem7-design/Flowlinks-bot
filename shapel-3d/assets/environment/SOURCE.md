@@ -1,0 +1,5 @@
+# Environment assets
+
+- **Buildings** `building-a.glb`, `building-d.glb`, `building-g.glb`, and `colormap.png`: Kenney City Kit Commercial 2.1, CC0, license `LICENSE-city.txt`. Retrieved from the GitHub mirror at commit `6982426921b2f98cbf827b746ee434ec22dce69f`: https://github.com/bramblex/paiwawa/tree/6982426921b2f98cbf827b746ee434ec22dce69f/public/assets/models/buildings . The GLBs were modified only to embed their original `Textures/colormap.png` as a data URI, so they can be loaded from the single-file HTML without a network request. The color map is **not** a complete normal/roughness/AO PBR set.
+- **Tree** `tree-oak.glb`: Kenney Nature Kit 2.1, CC0, license `LICENSE-nature.txt`. Retrieved as `sacred-oak.glb` from the GitHub mirror at commit `e4d2e8e72f84e14be2962c62bf677f0dfce8e07a`: https://github.com/Ac-spider/creator-exam-3d/blob/e4d2e8e72f84e14be2962c62bf677f0dfce8e07a/public/assets/models/kenney-nature/sacred-oak.glb . The file was renamed, but its bytes were not edited.
+- Models are loaded once per type and cloned for static placements. Dimensions are scaled to the existing collision boxes; this can change proportions.

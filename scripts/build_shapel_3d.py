@@ -11,13 +11,20 @@ photo = b64encode((game / 'assets/menu-photo.jpg').read_bytes()).decode('ascii')
 assert 'assets/menu-photo.jpg' in css
 css = css.replace('assets/menu-photo.jpg', 'data:image/jpeg;base64,' + photo)
 engine = (game / 'vendor/engine.js').read_text(encoding='utf-8')
+world_js = (game / 'world-assets.js').read_text(encoding='utf-8')
+audio_js = (game / 'audio.js').read_text(encoding='utf-8')
+sound = b64encode((game / 'assets/audio/ui-select.ogg').read_bytes()).decode('ascii')
+import json
+environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/environment').glob('*.glb')}
 js = (game / 'game.js').read_text(encoding='utf-8')
 license_text = (game / 'vendor/THREE-LICENSE.txt').read_text(encoding='utf-8')
 model = b64encode((game / 'assets/shapel_character.glb').read_bytes()).decode('ascii')
 car = b64encode((game / 'assets/kenney/sedan.glb').read_bytes()).decode('ascii')
-assert '</script' not in engine.lower() and '</script' not in js.lower()
+assert '</script' not in engine.lower() and '</script' not in js.lower() and '</script' not in world_js.lower() and '</script' not in audio_js.lower()
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>')
 html = html.replace('<script src="vendor/engine.js"></script>', '<!-- Three.js MIT license:\n' + license_text + '\n--><script>' + engine + '</script>')
+html = html.replace('<script src="world-assets.js"></script>', '<script>window.SHAPEL_ENV_GLB=' + json.dumps(environment) + ';</script><script>' + world_js + '</script>')
+html = html.replace('<script src="audio.js"></script>', '<script>window.SHAPEL_SOUND={"ui-select":"data:audio/ogg;base64,' + sound + '"};</script><script>' + audio_js + '</script>')
 html = html.replace('<script src="game.js"></script>', '<script>window.SHAPEL_GLB="data:model/gltf-binary;base64,' + model + '";window.SHAPEL_CAR_GLB="data:model/gltf-binary;base64,' + car + '";</script><script>' + js + '</script>')
 assert 'src="vendor/' not in html and 'src="game.js"' not in html
 standalone = ROOT / 'shapel-3d-standalone.html'
@@ -26,10 +33,10 @@ with ZipFile(ROOT / 'shapel-3d-html.zip', 'w', ZIP_DEFLATED, compresslevel=9) as
     z.write(standalone, 'shapel-3d.html')
 with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) as z:
     for path in sorted(game.rglob('*')):
-        if path.is_file():
+        if path.is_file() and path.suffix.lower() != '.webm':
             z.write(path, path.relative_to(ROOT))
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
-    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs'):
+    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs'):
         z.write(ROOT / 'tests' / name, 'tests/' + name)
 for filename in ('shapel-3d-html.zip', 'shapel-3d-source.zip'):
     with ZipFile(ROOT / filename) as z:
