@@ -7,6 +7,9 @@ ROOT = Path(__file__).resolve().parents[1]
 game = ROOT / 'shapel-3d'
 html = (game / 'index.html').read_text(encoding='utf-8')
 css = (game / 'style.css').read_text(encoding='utf-8')
+photo = b64encode((game / 'assets/menu-photo.jpg').read_bytes()).decode('ascii')
+assert 'assets/menu-photo.jpg' in css
+css = css.replace('assets/menu-photo.jpg', 'data:image/jpeg;base64,' + photo)
 engine = (game / 'vendor/engine.js').read_text(encoding='utf-8')
 js = (game / 'game.js').read_text(encoding='utf-8')
 license_text = (game / 'vendor/THREE-LICENSE.txt').read_text(encoding='utf-8')
