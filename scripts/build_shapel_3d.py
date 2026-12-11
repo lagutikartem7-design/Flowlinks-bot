@@ -16,8 +16,21 @@ audio_js = (game / 'audio.js').read_text(encoding='utf-8')
 sound = b64encode((game / 'assets/audio/ui-select.ogg').read_bytes()).decode('ascii')
 import json
 environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/environment').glob('*.glb')}
-pbr = {p.name: 'data:image/' + ('jpeg' if p.suffix == '.jpg' else 'png') + ';base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/pbr').glob('*') if p.suffix in ('.jpg', '.png')}
-js = (game / 'game.js').read_text(encoding='utf-8')
+# This project uses named ES-module exports/imports. The standalone legacy bundle
+# is assembled in dependency order; no runtime module fetches are needed offline.
+import re
+module_paths = ['src/world/road.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/main.js']
+parts = []
+for name in module_paths:
+    text = (game / name).read_text(encoding='utf-8')
+    text = re.sub(r'^import .*?;\s*$', '', text, flags=re.MULTILINE)
+    text = re.sub(r'^export (?=(?:const|function)\b)', '', text, flags=re.MULTILINE)
+    if re.search(r'^(?:import|export)\b', text, flags=re.MULTILINE):
+        raise ValueError('Unsupported module syntax in ' + name)
+    parts.append(text)
+js = '\n'.join(parts)
+(game / 'game.js').write_text(js, encoding='utf-8')  # generated compatibility/test bundle
+
 license_text = (game / 'vendor/THREE-LICENSE.txt').read_text(encoding='utf-8')
 model = b64encode((game / 'assets/shapel_character.glb').read_bytes()).decode('ascii')
 car = b64encode((game / 'assets/kenney/sedan.glb').read_bytes()).decode('ascii')
@@ -26,7 +39,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css 
 html = html.replace('<script src="vendor/engine.js"></script>', '<!-- Three.js MIT license:\n' + license_text + '\n--><script>' + engine + '</script>')
 html = html.replace('<script src="world-assets.js"></script>', '<script>window.SHAPEL_ENV_GLB=' + json.dumps(environment) + ';</script><script>' + world_js + '</script>')
 html = html.replace('<script src="audio.js"></script>', '<script>window.SHAPEL_SOUND={"ui-select":"data:audio/ogg;base64,' + sound + '"};</script><script>' + audio_js + '</script>')
-html = html.replace('<script src="game.js"></script>', '<script>window.SHAPEL_PBR=' + json.dumps(pbr) + ';window.SHAPEL_GLB="data:model/gltf-binary;base64,' + model + '";window.SHAPEL_CAR_GLB="data:model/gltf-binary;base64,' + car + '";</script><script>' + js + '</script>')
+html = html.replace('<script type="module" src="src/main.js"></script>', '<script>window.SHAPEL_GLB="data:model/gltf-binary;base64,' + model + '";window.SHAPEL_CAR_GLB="data:model/gltf-binary;base64,' + car + '";</script><script>' + js + '</script>')
 assert 'src="vendor/' not in html and 'src="game.js"' not in html
 standalone = ROOT / 'shapel-3d-standalone.html'
 standalone.write_text(html, encoding='utf-8')
@@ -37,7 +50,7 @@ with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) 
         if path.is_file() and path.suffix.lower() != '.webm':
             z.write(path, path.relative_to(ROOT))
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
-    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs'):
+    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs'):
         z.write(ROOT / 'tests' / name, 'tests/' + name)
 for filename in ('shapel-3d-html.zip', 'shapel-3d-source.zip'):
     with ZipFile(ROOT / filename) as z:

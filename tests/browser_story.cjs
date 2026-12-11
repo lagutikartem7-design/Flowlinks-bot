@@ -7,7 +7,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  let source=fs.readFileSync('shapel-3d/game.js','utf8'),idx=source.lastIndexOf('})();');assert(idx>0);source=source.slice(0,idx)+'window.__qa={places,hero,ride,get state(){return state},update};'+source.slice(idx);
- await page.route('**/game.js',r=>r.fulfill({status:200,contentType:'text/javascript',body:source}));
+ await page.route('**/src/main.js',r=>r.fulfill({status:200,contentType:'text/javascript',body:source}));
  await page.goto(process.env.SHAPEL_TEST_URL||'http://127.0.0.1:8081/',{waitUntil:'load'});await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});await page.locator('#start').click();await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();await page.locator('#choices button').nth(2).click();
  async function go(name){await page.evaluate(n=>{const q=window.__qa,p=q.places[n];q.hero.root.position.set(p.x,0,p.z)},name);await page.locator('#action').click()}
  async function close(){await page.locator('#modalBtn').click()}

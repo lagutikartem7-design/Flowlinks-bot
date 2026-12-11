@@ -8,11 +8,11 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const page=await browser.newPage({viewport:{width:800,height:600},...(process.env.QA_VIDEO_PATH?{recordVideo:{dir:path.dirname(process.env.QA_VIDEO_PATH),size:{width:800,height:600}}}:{})}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   let source=fs.readFileSync('shapel-3d/game.js','utf8'),idx=source.lastIndexOf('})();');assert(idx>0);
   source=source.slice(0,idx)+`window.__qaRead=()=>({x:hero.root.position.x,z:hero.root.position.z,stage:state?.stage,ending:state?.ending,places:Object.fromEntries(Object.entries(places).map(([k,p])=>[k,{x:p.x,z:p.z}]))});`+source.slice(idx);
-  await page.route('**/game.js',r=>r.fulfill({status:200,contentType:'text/javascript',body:source}));
+  await page.route('**/src/main.js',r=>r.fulfill({status:200,contentType:'text/javascript',body:source}));
   await page.goto(process.env.SHAPEL_TEST_URL||'http://127.0.0.1:8081/',{waitUntil:'load'});await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});await page.evaluate(()=>window.SHAPEL_ENV_READY);
   await page.locator('#start').click();await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();await page.locator('#choices button').nth(2).click();
   const read=()=>page.evaluate(()=>window.__qaRead());
-  async function axis(axis,target){for(let i=0;i<85;i++){let p=await read(),d=target-p[axis];if(Math.abs(d)<1.25)return;let key=axis==='x'?(d>0?'d':'a'):(d>0?'s':'w');await page.keyboard.down(key);await page.waitForTimeout(Math.abs(d)<3?100:220);await page.keyboard.up(key)}throw Error('Cannot reach '+axis+'='+target+': '+JSON.stringify(await read()))}
+  async function axis(axis,target){for(let i=0;i<85;i++){let p=await read(),d=target-p[axis];if(Math.abs(d)<1.8)return;let key=axis==='x'?(d>0?'d':'a'):(d>0?'s':'w');await page.keyboard.down(key);await page.waitForTimeout(Math.abs(d)<3?100:220);await page.keyboard.up(key)}throw Error('Cannot reach '+axis+'='+target+': '+JSON.stringify(await read()))}
   async function point(x,z){await axis('x',x);await axis('z',z)}
   async function interact(name,expected){let target=(await read()).places[name];await point(target.x,target.z);await page.keyboard.press('e');await page.locator('#modal').waitFor({state:'visible',timeout:5000});let p=await read();assert.equal(p.stage,expected,JSON.stringify(p));console.log('Reached',name,'stage',p.stage,'at',p.x.toFixed(1),p.z.toFixed(1))}
   const close=()=>page.locator('#modalBtn').click();

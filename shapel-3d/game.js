@@ -1,3 +1,42 @@
+// Three non-overlapping road boxes: a shared intersection and two end arms.
+// A stylized surface fits the current low-poly scene; no coplanar PBR overlays.
+function createRoad(box, materials) {
+  box(68, .12, 14, materials.road, 0, .06, 0);
+  for (const z of [-20.5, 20.5]) box(14, .12, 27, materials.road, 0, .06, z);
+  for (let i = -30; i <= 30; i += 6) {
+    box(2.5, .03, .14, materials.white, i, .15, 0);
+    // Do not overlap the horizontal lane marking at the centre.
+    if (i !== 0) box(.14, .03, 2.5, materials.white, 0, .15, i);
+  }
+}
+
+function updateCamera({THREE, camera, hero, obstacles, cameraYaw, dt, width, height}) {
+let p=hero.root.position;let distance=width<height?11:9.5,up=4.7;let tx=Math.sin(cameraYaw)*distance,tz=Math.cos(cameraYaw)*distance;let factor=1;
+// Shorten the camera arm before it crosses the solid volume of a building or car.
+for(let f=.1;f<=1;f+=.05){let x=p.x+tx*f,z=p.z+tz*f,y=2.1+up*f;if(obstacles.some(o=>Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd&&y<(o.height||10))){factor=Math.max(.1,f-.1);break}}
+let desired=new THREE.Vector3(p.x+tx*factor,p.y+2.1+up*factor,p.z+tz*factor);camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(p.x,p.y+1.8,p.z)}
+
+const defaultState=()=>({stage:0,rep:0,money:20,inventory:[],choice:null,side:0,secret:false,ending:null,x:-4,z:15,carX:-13,carZ:5,carYaw:0,driving:false,delivery:0,date:0});
+
+// Keep the original v1 schema and bounds, so existing saves remain compatible.
+function decodeSave(raw, clamp) {
+  try {
+    const value = JSON.parse(raw);
+    if (!value || !Number.isInteger(value.stage) || value.stage < 0 || value.stage > 7 ||
+        !Array.isArray(value.inventory) || !Number.isFinite(value.x) || !Number.isFinite(value.z)) return null;
+    return {...defaultState(), ...value, x: clamp(value.x, -33, 33), z: clamp(value.z, -32, 32)};
+  } catch (_) { return null; }
+}
+
+const chapters=['ПРОЛОГ · Пропавшая колонка','ГЛАВА 1 · Авторитет района','ГЛАВА 1 · Свидетель на остановке','ГЛАВА 2 · Большие проблемы','ГЛАВА 2 · Испытание эфира','ГЛАВА 3 · Операция «Шапель»','ФИНАЛ · Суд района','ЭПИЛОГ · Легенда или позор'];
+const goals=['Поговори с организатором во дворе','Попроси продавца о помощи','Расспроси диджея на остановке','Найди колонку в парке','Вернись к диджею','Обсуди план с организатором','Выступи у дома культуры','Район открыт для исследования'];
+const hints=['Жёлтое кольцо и точка на карте ведут к цели','Магазин справа от двора','У остановки слышали странный звук','Колонка спрятана за деревьями','Сейчас потребуется чувство ритма','Время решить, кто получит благодарность','Итог зависит от репутации и твоего решения','Поговори с жителями или найди секрет'];
+const targetIds=['manager','shop','dj','park','dj','manager','host',null];
+
+
+
+
+
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id); const audio=window.GameAudio?new window.GameAudio():null;let renderer;
@@ -12,21 +51,8 @@ function cylinder(rt,rb,h,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE
 // Procedural surface grain avoids fetching textures or relying on external assets.
 function surface(base,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);let n=seed;for(let i=0;i<400;i++){n=(n*1664525+1013904223)>>>0;let x=n%128;n=(n*1664525+1013904223)>>>0;let y=n%128;ctx.fillStyle=i%2?'rgba(0,0,0,.10)':'rgba(255,255,255,.08)';ctx.fillRect(x,y,i%9===0?3:1,i%7===0?2:1)}const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);return tex}
 M.ground.map=surface('#ffffff',42);M.road.map=surface('#ffffff',73);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);box(68,.12,14,M.road,0,.06,0);box(14,.13,68,M.road,0,.07,0);for(let i=-30;i<=30;i+=6){box(2.5,.03,.14,M.white,i,.15,0);box(.14,.03,2.5,M.white,0,.16,i)}
-// Poly Haven asphalt, tiled in world units on the two road tops. Side faces keep
-// the inexpensive procedural fallback. Textures fail independently of gameplay.
-function roadSurface(width, depth, y) {
- const loader=new THREE.TextureLoader(), maps={};
- for (const [key,file] of Object.entries({map:'asphalt-color.jpg',normalMap:'asphalt-normal.png',roughnessMap:'asphalt-roughness.png',aoMap:'asphalt-ao.jpg'})) {
-  const url=(window.SHAPEL_PBR||{})[file]||'assets/pbr/'+file;
-  const tex=loader.load(url,undefined,undefined,err=>console.error('Road texture failed:',file,err));
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(width/4,depth/4);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-  if(key==='map')tex.colorSpace=THREE.SRGBColorSpace;maps[key]=tex;
- }
- const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,...maps});
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,depth),material);mesh.rotation.x=-Math.PI/2;mesh.position.y=y;mesh.receiveShadow=true;scene.add(mesh);
-}
-roadSurface(68,14,.125);roadSurface(14,68,.14);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+createRoad(box,M);
 const obstacles=[];
 const environmentLoader=window.WorldAssets?new window.WorldAssets(new GLTFLoader()):null;
 const worldTasks=[];let environmentFailures=0,buildingIndex=0,envReady=!environmentLoader;
@@ -100,14 +126,9 @@ for(let x of [17,23]){cylinder(.1,.1,3,M.red,x,1.5,13);};box(6,.15,.15,M.yellow,
 for(let x of [-18,-15,-12]){box(2,.18,.7,M.brown,x,.8,-14);box(.15,.7,.15,M.dark,x-.7,.4,-14);box(.15,.7,.15,M.dark,x+.7,.4,-14)}
 const places={manager:npcs.manager.root.position,shop:npcs.shop.root.position,dj:npcs.dj.root.position,host:npcs.host.root.position,kid:npcs.kid.root.position,vera:npcs.vera.root.position,date:new THREE.Vector3(22,0,-9),park:new THREE.Vector3(15,0,-13),secret:new THREE.Vector3(-29,0,4),poster:new THREE.Vector3(-5,0,-20)};
 const marker=new THREE.Mesh(new THREE.TorusGeometry(1.3,.08,8,32),new THREE.MeshBasicMaterial({color:0xe3ff69}));marker.rotation.x=Math.PI/2;marker.position.y=.2;scene.add(marker);
-const chapters=['ПРОЛОГ · Пропавшая колонка','ГЛАВА 1 · Авторитет района','ГЛАВА 1 · Свидетель на остановке','ГЛАВА 2 · Большие проблемы','ГЛАВА 2 · Испытание эфира','ГЛАВА 3 · Операция «Шапель»','ФИНАЛ · Суд района','ЭПИЛОГ · Легенда или позор'];
-const goals=['Поговори с организатором во дворе','Попроси продавца о помощи','Расспроси диджея на остановке','Найди колонку в парке','Вернись к диджею','Обсуди план с организатором','Выступи у дома культуры','Район открыт для исследования'];
-const hints=['Жёлтое кольцо и точка на карте ведут к цели','Магазин справа от двора','У остановки слышали странный звук','Колонка спрятана за деревьями','Сейчас потребуется чувство ритма','Время решить, кто получит благодарность','Итог зависит от репутации и твоего решения','Поговори с жителями или найди секрет'];
-const targetIds=['manager','shop','dj','park','dj','manager','host',null];
 let state,paused=false,dialogOpen=false,elapsed=0,toastTimer=0,dashCooldown=0,dashTime=0,speed=0,walkCycle=0,jumpVelocity=0,cameraYaw=0,inCar=false,carSpeed=0,deliveryTime=0,quality='high';const input={x:0,z:0,keys:{}}, clock=new THREE.Clock();const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-const defaultState=()=>({stage:0,rep:0,money:20,inventory:[],choice:null,side:0,secret:false,ending:null,x:-4,z:15,carX:-13,carZ:5,carYaw:0,driving:false,delivery:0,date:0});
 const SAVE='shapel-legend-save-v1';let canSave=true;function save(){try{state.x=hero.root.position.x;state.z=hero.root.position.z;state.carX=ride.group.position.x;state.carZ=ride.group.position.z;state.carYaw=ride.group.rotation.y;state.driving=inCar;localStorage.setItem(SAVE,JSON.stringify(state))}catch(e){if(canSave)toast('Сохранение недоступно в этом браузере');canSave=false}}
-function load(){try{let v=JSON.parse(localStorage.getItem(SAVE));if(!v||!Number.isInteger(v.stage)||v.stage<0||v.stage>7||!Array.isArray(v.inventory)||!Number.isFinite(v.x)||!Number.isFinite(v.z))return null;return {...defaultState(),...v,x:cl(v.x,-33,33),z:cl(v.z,-32,32)}}catch(e){return null}}
+function load(){try{return decodeSave(localStorage.getItem(SAVE),cl)}catch(e){return null}}
 function sync(){let t=targetIds[state.stage];marker.visible=!!t;if(t){marker.position.x=places[t].x;marker.position.z=places[t].z}$('cells').textContent=state.rep;$('points').textContent=state.money;$('mission').textContent=goals[state.stage];$('missionHint').textContent=hints[state.stage]}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');toastTimer=3}
 function closeDialog(){dialogOpen=false;paused=false;$('modal').classList.add('hidden');$('choices').replaceChildren();$('modalBtn').classList.remove('hidden');clock.getDelta()}
@@ -155,10 +176,7 @@ walkCycle+=speed*dt*1.9;let amplitude=Math.min(speed/5.5,1)*.6, swing=Math.sin(w
 marker.scale.setScalar(1+Math.sin(elapsed*4)*.1);if(toastTimer>0&&(toastTimer-=dt)<=0)$('toast').classList.add('hidden');let nearCar=canEnterCar(hero.root.position);let near=nearCar||Object.values(places).some(v=>dist(hero.root.position,v)<3);$('prompt').classList.toggle('hidden',!near);$('prompt').textContent=nearCar?'✦ СЕСТЬ В АВТО':'✦ ДЕЙСТВИЕ';}
 
 function drawMap(){let c=$('minimap').getContext('2d');c.clearRect(0,0,150,150);c.strokeStyle='#ffffff33';c.lineWidth=16;c.beginPath();c.moveTo(0,75);c.lineTo(150,75);c.moveTo(75,0);c.lineTo(75,150);c.stroke();function dot(v,color,r){c.fillStyle=color;c.beginPath();c.arc(75+v.x*2,75+v.z*2,r,0,7);c.fill()}if(targetIds[state.stage])dot(places[targetIds[state.stage]],'#dbff65',6);if(state.side<3)dot(places.kid,'#8dd2ef',4);if(state.delivery===1)dot(places.dj,'#ff9e6d',5);if(state.date===1)dot(places.date,'#8dd2ef',5);dot(ride.group.position,'#ffa26b',3);dot(hero.root.position,'#fff',5)}
-function cameraUpdate(dt){let p=hero.root.position;let distance=innerWidth<innerHeight?11:9.5,up=4.7;let tx=Math.sin(cameraYaw)*distance,tz=Math.cos(cameraYaw)*distance;let factor=1;
-// Shorten the camera arm before it crosses the solid volume of a building or car.
-for(let f=.1;f<=1;f+=.05){let x=p.x+tx*f,z=p.z+tz*f,y=2.1+up*f;if(obstacles.some(o=>Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd&&y<(o.height||10))){factor=Math.max(.1,f-.1);break}}
-let desired=new THREE.Vector3(p.x+tx*factor,p.y+2.1+up*factor,p.z+tz*factor);camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(p.x,p.y+1.8,p.z)}
+function cameraUpdate(dt){updateCamera({THREE,camera,hero,obstacles,cameraYaw,dt,width:innerWidth,height:innerHeight})}
 function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);update(dt);cameraUpdate(dt);renderer.render(scene,camera);if(state)drawMap()}animate();
 $('start').onclick=()=>{begin(defaultState());save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}
