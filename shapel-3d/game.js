@@ -13,6 +13,20 @@ function cylinder(rt,rb,h,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE
 function surface(base,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);let n=seed;for(let i=0;i<400;i++){n=(n*1664525+1013904223)>>>0;let x=n%128;n=(n*1664525+1013904223)>>>0;let y=n%128;ctx.fillStyle=i%2?'rgba(0,0,0,.10)':'rgba(255,255,255,.08)';ctx.fillRect(x,y,i%9===0?3:1,i%7===0?2:1)}const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);return tex}
 M.ground.map=surface('#ffffff',42);M.road.map=surface('#ffffff',73);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);box(68,.12,14,M.road,0,.06,0);box(14,.13,68,M.road,0,.07,0);for(let i=-30;i<=30;i+=6){box(2.5,.03,.14,M.white,i,.15,0);box(.14,.03,2.5,M.white,0,.16,i)}
+// Poly Haven asphalt, tiled in world units on the two road tops. Side faces keep
+// the inexpensive procedural fallback. Textures fail independently of gameplay.
+function roadSurface(width, depth, y) {
+ const loader=new THREE.TextureLoader(), maps={};
+ for (const [key,file] of Object.entries({map:'asphalt-color.jpg',normalMap:'asphalt-normal.png',roughnessMap:'asphalt-roughness.png',aoMap:'asphalt-ao.jpg'})) {
+  const url=(window.SHAPEL_PBR||{})[file]||'assets/pbr/'+file;
+  const tex=loader.load(url,undefined,undefined,err=>console.error('Road texture failed:',file,err));
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(width/4,depth/4);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  if(key==='map')tex.colorSpace=THREE.SRGBColorSpace;maps[key]=tex;
+ }
+ const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,...maps});
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,depth),material);mesh.rotation.x=-Math.PI/2;mesh.position.y=y;mesh.receiveShadow=true;scene.add(mesh);
+}
+roadSurface(68,14,.125);roadSurface(14,68,.14);
 const obstacles=[];
 const environmentLoader=window.WorldAssets?new window.WorldAssets(new GLTFLoader()):null;
 const worldTasks=[];let environmentFailures=0,buildingIndex=0,envReady=!environmentLoader;

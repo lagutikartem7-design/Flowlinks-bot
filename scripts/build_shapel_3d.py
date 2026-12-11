@@ -16,6 +16,7 @@ audio_js = (game / 'audio.js').read_text(encoding='utf-8')
 sound = b64encode((game / 'assets/audio/ui-select.ogg').read_bytes()).decode('ascii')
 import json
 environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/environment').glob('*.glb')}
+pbr = {p.name: 'data:image/' + ('jpeg' if p.suffix == '.jpg' else 'png') + ';base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/pbr').glob('*') if p.suffix in ('.jpg', '.png')}
 js = (game / 'game.js').read_text(encoding='utf-8')
 license_text = (game / 'vendor/THREE-LICENSE.txt').read_text(encoding='utf-8')
 model = b64encode((game / 'assets/shapel_character.glb').read_bytes()).decode('ascii')
@@ -25,7 +26,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css 
 html = html.replace('<script src="vendor/engine.js"></script>', '<!-- Three.js MIT license:\n' + license_text + '\n--><script>' + engine + '</script>')
 html = html.replace('<script src="world-assets.js"></script>', '<script>window.SHAPEL_ENV_GLB=' + json.dumps(environment) + ';</script><script>' + world_js + '</script>')
 html = html.replace('<script src="audio.js"></script>', '<script>window.SHAPEL_SOUND={"ui-select":"data:audio/ogg;base64,' + sound + '"};</script><script>' + audio_js + '</script>')
-html = html.replace('<script src="game.js"></script>', '<script>window.SHAPEL_GLB="data:model/gltf-binary;base64,' + model + '";window.SHAPEL_CAR_GLB="data:model/gltf-binary;base64,' + car + '";</script><script>' + js + '</script>')
+html = html.replace('<script src="game.js"></script>', '<script>window.SHAPEL_PBR=' + json.dumps(pbr) + ';window.SHAPEL_GLB="data:model/gltf-binary;base64,' + model + '";window.SHAPEL_CAR_GLB="data:model/gltf-binary;base64,' + car + '";</script><script>' + js + '</script>')
 assert 'src="vendor/' not in html and 'src="game.js"' not in html
 standalone = ROOT / 'shapel-3d-standalone.html'
 standalone.write_text(html, encoding='utf-8')
