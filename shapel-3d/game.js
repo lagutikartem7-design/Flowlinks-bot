@@ -79,11 +79,39 @@ function updateNpcBehavior(npcs, player, car, obstacles, dt) {
  }
 }
 
+// Sweep a point along the camera arm against padded solid boxes. The padding
+// gives the camera near plane room next to a wall; models without collision
+// volumes remain outside the scope of this test.
+function cameraArmFraction(start, end, obstacles, padding=.25) {
+ let nearest=1;
+ for(const o of obstacles){
+  let enter=0,exit=1;
+  for(const [origin,delta,min,max] of [
+   [start.x,end.x-start.x,o.x-o.hw-padding,o.x+o.hw+padding],
+   [start.y,end.y-start.y,-padding,(o.height||10)+padding],
+   [start.z,end.z-start.z,o.z-o.hd-padding,o.z+o.hd+padding]
+  ]){
+   if(Math.abs(delta)<1e-8){if(origin<min||origin>max){enter=2;break}continue}
+   let a=(min-origin)/delta,b=(max-origin)/delta;if(a>b)[a,b]=[b,a];
+   enter=Math.max(enter,a);exit=Math.min(exit,b);if(enter>exit){enter=2;break}
+  }
+  if(enter<=exit&&enter<=1&&exit>=0)nearest=Math.min(nearest,Math.max(0,enter-.03));
+ }
+ return nearest;
+}
 function updateCamera({THREE, camera, hero, obstacles, cameraYaw, dt, width, height}) {
-let p=hero.root.position;let distance=width<height?11:9.5,up=4.7;let tx=Math.sin(cameraYaw)*distance,tz=Math.cos(cameraYaw)*distance;let factor=1;
-// Shorten the camera arm before it crosses the solid volume of a building or car.
-for(let f=.1;f<=1;f+=.05){let x=p.x+tx*f,z=p.z+tz*f,y=2.1+up*f;if(obstacles.some(o=>Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd&&y<(o.height||10))){factor=Math.max(.1,f-.1);break}}
-let desired=new THREE.Vector3(p.x+tx*factor,p.y+2.1+up*factor,p.z+tz*factor);camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(p.x,p.y+1.8,p.z)}
+ const p=hero.root.position,distance=width<height?11:9.5,up=4.7;
+ const start={x:p.x,y:p.y+2.1,z:p.z};
+ const end={x:p.x+Math.sin(cameraYaw)*distance,y:start.y+up,z:p.z+Math.cos(cameraYaw)*distance};
+ const f=cameraArmFraction(start,end,obstacles);
+ const desired=new THREE.Vector3(start.x+(end.x-start.x)*f,start.y+(end.y-start.y)*f,start.z+(end.z-start.z)*f);
+ camera.position.lerp(desired,1-Math.exp(-dt*8));
+ // A smoothed position can temporarily remain behind a wall after turning.
+ // Clip it a second time to maintain line of sight, rather than lerping through.
+ const safe=cameraArmFraction(start,camera.position,obstacles);
+ if(safe<1)camera.position.set(start.x+(camera.position.x-start.x)*safe,start.y+(camera.position.y-start.y)*safe,start.z+(camera.position.z-start.z)*safe);
+ camera.lookAt(p.x,p.y+1.8,p.z);
+}
 
 const defaultState=()=>({stage:0,friendship:0,introChoice:null,rep:0,money:20,inventory:[],choice:null,side:0,secret:false,ending:null,x:-4,z:15,carX:-13,carZ:5,carYaw:0,driving:false,delivery:0,date:0});
 
@@ -171,7 +199,7 @@ for(const [x,z,w,h] of [[-15,16,2.3,3.8], [15,19,2.3,3.8], [27,15,2,3.1], [-22,-
  loadWorldModel(h>3.5?'suburban-tree-large':'suburban-tree-small',{x,z,width:w,height:h,depth:w},null);
 
 
-function lamp(x,z){cylinder(.1,.16,5,M.dark,x,2.5,z);box(1,.18,.5,M.dark,x+.35,4.9,z);sphere(.2,mat(0xffe9a1,{emissive:0xffd35d,emissiveIntensity:1}),x+.5,4.7,z)}[[-8,-8],[8,-8],[-8,8],[8,8],[-18,2],[18,2]].forEach(v=>lamp(...v));
+function lamp(x,z){const fallback=new THREE.Group();scene.add(fallback);cylinder(.1,.16,5,M.dark,x,2.5,z,fallback);box(1,.18,.5,M.dark,x+.35,4.9,z,fallback);sphere(.2,mat(0xffe9a1,{emissive:0xffd35d,emissiveIntensity:1}),x+.5,4.7,z,fallback);loadWorldModel('kay-streetlight',{x,z,width:1.2,height:5,depth:.8},fallback)}[[-8,-8],[8,-8],[-8,8],[8,8],[-18,2],[18,2]].forEach(v=>lamp(...v));
 function car(x,z,color,movable=false){const group=new THREE.Group();scene.add(group);group.position.set(x,0,z);const fallback=new THREE.Group();group.add(fallback);box(1.7,.8,3.4,mat(color),0,.75,0,fallback);box(1.5,.7,1.8,M.glass,0,1.45,-.2,fallback);for(const a of [-.82,.82])for(const b of [-1.05,1.05]){const w=cylinder(.34,.34,.2,M.black,a,.35,b,fallback);w.rotation.z=Math.PI/2}if(!movable)obstacles.push({x,z,hw:1.1,hd:2,height:2});return {group,fallback}}
 const ride=car(-13,5,0xc96d58,true);car(16,-5,0x7a9fac);
 let carReady=false,characterReady=false;
@@ -192,7 +220,7 @@ const hero=character(0x39463b,true);scene.add(hero.root);hero.root.position.set(
 // pivot the existing limb parts as rigid groups; this is not skinned animation.
 hero.body.visible=false;
 let modelReady=false,modelParts=null,heroModel=null,heroMixer=null,heroAction=null,heroClips=null;
-new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character_skinned.glb',gltf=>{
+new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character_optimized.glb',gltf=>{
  const model=gltf.scene;model.updateMatrixWorld(true);
  // Real GLB skin and authored test clips. The original unrigged file remains
  // supported as a compatibility fallback, with its original rigid pivots.
@@ -246,17 +274,19 @@ function loadVisualCharacter(name,parent,hideFallback){
 }
 loadVisualCharacter('artem',npcs.friend.root,npcs.friend.body);
 const mashaRoot=new THREE.Group();mashaRoot.position.set(17,0,17);scene.add(mashaRoot);loadVisualCharacter('masha',mashaRoot,null);
-window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
+
 
 function sign(label,x,z,color=0x253b38){let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;let ctx=canvas.getContext('2d');ctx.fillStyle='#273e37';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e5f2be';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(label,256,82);let tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;let m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});let board=new THREE.Mesh(new THREE.PlaneGeometry(4,1),m);board.position.set(x,3,z);scene.add(board);box(.12,2.5,.12,M.dark,x-1.8,1.25,z);box(.12,2.5,.12,M.dark,x+1.8,1.25,z)}
 sign('МАГАЗИН',12,15);sign('ДОМ КУЛЬТУРЫ',3,-21);sign('ОСТАНОВКА',-13,-11);sign('ПАРК',19,6);
 // Repeated street details, intentionally kept low-poly for mobile.
-for(const [x,z] of [[-9,10],[10,10],[-11,-10],[7,-16]]){box(.8,1.15,.8,M.dark,x,.58,z);box(.95,.15,.95,M.black,x,1.2,z)}
+for(const [x,z] of [[-9,10],[10,10],[-11,-10],[7,-16]]){const fallback=new THREE.Group();scene.add(fallback);box(.8,1.15,.8,M.dark,x,.58,z,fallback);box(.95,.15,.95,M.black,x,1.2,z,fallback);loadWorldModel('kay-trash_a',{x,z,width:.8,height:1.2,depth:.8},fallback)}
 for(let z=-25;z<=25;z+=5){box(.14,.9,.14,M.white,-7,.5,z);box(.14,.9,.14,M.white,7,.5,z)}
 for(let x=-27;x<=27;x+=5){box(.14,.9,.14,M.white,x,.5,-7);box(.14,.9,.14,M.white,x,.5,7)}
 // A small playground and a park make the locations visually distinct.
 for(let x of [17,23]){cylinder(.1,.1,3,M.red,x,1.5,13);};box(6,.15,.15,M.yellow,20,3,13);for(let x of [18.2,21.8]){box(.08,2,.08,M.dark,x,1.8,13);box(1,.12,.6,M.brown,x,.85,13)}
-for(let x of [-18,-15,-12]){box(2,.18,.7,M.brown,x,.8,-14);box(.15,.7,.15,M.dark,x-.7,.4,-14);box(.15,.7,.15,M.dark,x+.7,.4,-14)}
+for(let x of [-18,-15,-12]){const fallback=new THREE.Group();scene.add(fallback);box(2,.18,.7,M.brown,x,.8,-14,fallback);box(.15,.7,.15,M.dark,x-.7,.4,-14,fallback);box(.15,.7,.15,M.dark,x+.7,.4,-14,fallback);loadWorldModel('kay-bench',{x,z:-14,width:2,height:1.35,depth:.8},fallback)}
+for(const [x,z] of [[-15,18],[11,18],[23,16],[17,20]])loadWorldModel('kay-bush',{x,z,width:1.4,height:.9,depth:1.2},null);
+window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
 const places={friend:npcs.friend.root.position,manager:npcs.manager.root.position,shop:npcs.shop.root.position,dj:npcs.dj.root.position,host:npcs.host.root.position,kid:npcs.kid.root.position,vera:npcs.vera.root.position,date:new THREE.Vector3(22,0,-9),park:new THREE.Vector3(15,0,-13),secret:new THREE.Vector3(-29,0,4),poster:new THREE.Vector3(-5,0,-20)};
 const marker=new THREE.Mesh(new THREE.TorusGeometry(1.3,.08,8,32),new THREE.MeshBasicMaterial({color:0xe3ff69}));marker.rotation.x=Math.PI/2;marker.position.y=.2;scene.add(marker);
 let state,paused=false,dialogOpen=false,elapsed=0,toastTimer=0,dashCooldown=0,dashTime=0,speed=0,walkCycle=0,jumpVelocity=0,cameraYaw=0,inCar=false,carSpeed=0,deliveryTime=0,quality='high';const input={x:0,z:0,keys:{}}, clock=new THREE.Clock();const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),cl=(v,a,b)=>Math.max(a,Math.min(b,v));

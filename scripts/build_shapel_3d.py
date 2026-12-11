@@ -33,7 +33,7 @@ js = '\n'.join(parts)
 (game / 'game.js').write_text(js, encoding='utf-8')  # generated compatibility/test bundle
 
 license_text = (game / 'vendor/THREE-LICENSE.txt').read_text(encoding='utf-8')
-model = b64encode((game / 'assets/shapel_character_skinned.glb').read_bytes()).decode('ascii')
+model = b64encode((game / 'assets/shapel_character_optimized.glb').read_bytes()).decode('ascii')
 car = b64encode((game / 'assets/kenney/sedan.glb').read_bytes()).decode('ascii')
 assert '</script' not in engine.lower() and '</script' not in js.lower() and '</script' not in world_js.lower() and '</script' not in audio_js.lower()
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>')
@@ -52,7 +52,8 @@ with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) 
             z.write(path, path.relative_to(ROOT))
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
     z.write(ROOT / 'scripts/rig_shapel_experimental.py', 'scripts/rig_shapel_experimental.py')
-    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_skinned_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs'):
+    z.write(ROOT / 'scripts/optimize_shapel.py', 'scripts/optimize_shapel.py')
+    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs'):
         z.write(ROOT / 'tests' / name, 'tests/' + name)
 for filename in ('shapel-3d-html.zip', 'shapel-3d-source.zip'):
     with ZipFile(ROOT / filename) as z:
