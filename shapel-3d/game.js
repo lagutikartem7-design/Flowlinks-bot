@@ -28,6 +28,52 @@ function createStreetDetails(THREE, scene, materials, box) {
  stripes.instanceMatrix.needsUpdate=true;stripes.receiveShadow=true;scene.add(stripes);
 }
 
+// Hand-composed neighbourhood finishing layer. Decorative, not collision geometry.
+// Each repeated material/shape is batched; avoid hundreds of individual draw calls.
+function createNeighbourhood(THREE, scene) {
+ const groups=new Map();
+ function material(hex){return new THREE.MeshStandardMaterial({color:hex,roughness:.92})}
+ const palette={paving:material(0xc3b8a2),joint:material(0x908c7e),curb:material(0xe7d9ba),
+  grass:material(0x829b67),earth:material(0x6e6250),leaf:material(0x5c8158),
+  flower:material(0xd99778),yellow:material(0xe2bc70),teal:material(0x3f6e68),
+  cream:material(0xe4cfaa),wood:material(0x9b6a4c),dark:material(0x344a43)};
+ function block(key,x,y,z,w,h,d){if(!groups.has(key))groups.set(key,[]);groups.get(key).push([x,y,z,w,h,d])}
+ // Sidewalk seams and contrasting curbs provide a readable street edge.
+ for(const z of [-21.6,21.6])for(const x of [-8.15,8.15]){
+  for(let i=-11;i<=11;i+=2)block('joint',x,.188,z+i,2.1,.012,.025);
+  block('curb',x+(x<0?.99:-.99),.2,z,.14,.18,24.4);
+ }
+ for(const x of [-20.5,20.5])for(const z of [-8.15,8.15]){
+  for(let i=-12;i<=12;i+=2)block('joint',x+i,.188,z,.025,.012,2.1);
+  block('curb',x,.2,z+(z<0?.99:-.99),26.7,.18,.14);
+ }
+ // Plaza surface beside the playground, raised just above ground to avoid z-fighting.
+ block('paving',20,.025,16,14,.05,10);
+ for(let x=14;x<=26;x+=2)block('joint',x,.054,16,.025,.01,9.9);
+ for(let z=11;z<=21;z+=2)block('joint',20,.054,z,13.9,.01,.025);
+ // Two planted borders separate square from the grass, leaving clear approaches.
+ for(const z of [10.7,21.3]){
+  for(const x of [15.5,20,24.5]){
+   block('cream',x,.2,z,3.3,.4,.7);block('earth',x,.42,z,3.05,.06,.5);
+   for(let j=-1;j<=1;j++){block('leaf',x+j*.85,.59,z,.55,.32,.42);block(j===0?'yellow':'flower',x+j*.85,.78,z,.18,.12,.18)}
+  }
+ }
+ // Colourful fabric bunting across the main streets: a coherent district accent.
+ for(const side of [-1,1])for(let i=0;i<13;i++){
+  const x=-6+i, z=side*11.1, y=5.8-Math.sin(Math.PI*i/12)*.55;
+  block('dark',x,y+.2,z,1.03,.035,.035);
+  block(['teal','cream','flower','yellow'][i%4],x,y-.02,z,.65,.42,.035);
+ }
+ // Shopfront additions face the intersection; no extra colliders or gameplay changes.
+ for(const [x,z,dir] of [[-25,16,1],[25,16,1],[-24,-16,-1],[22,-17,-1]]){
+  block('dark',x,3.05,z,6.2,.2,.3);block('teal',x,2.75,z+dir*.12,5.8,.48,.16);
+  for(let i=-2;i<=2;i++)block(i%2?'cream':'flower',x+i*1.05,3.2,z+dir*.33,1,.12,.8);
+  block('cream',x,1.1,z,1.45,2.1,.13);block('dark',x,1.08,z+dir*.08,1.12,1.83,.14);
+  block('yellow',x+.4,1.12,z+dir*.17,.08,.08,.08);
+ }
+ for(const [key,list] of groups){const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),palette[key],list.length);const dummy=new THREE.Object3D();let i=0;for(const [x,y,z,w,h,d] of list){dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(i++,dummy.matrix)}mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=key!=='joint'&&key!=='paving';mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh)}
+}
+
 // Temporary rigid-body NPC behaviour, NOT skeletal animation. Routes are deliberately
 // short and manually authored for the existing neighbourhood and mission targets.
 const profiles = {
@@ -44,8 +90,9 @@ function initNpcBehavior(npcs) {
   n.behavior={profile:profiles[id],index:1,wait:0,phase:0,state:'walking'};
  }
 }
-function updateNpcBehavior(npcs, player, car, obstacles, dt) {
+function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null) {
  for (const n of Object.values(npcs)) {
+  if(n===skip)continue;
   const b=n.behavior,p=b.profile,pos=n.root.position;
   const dxPlayer=player.x-pos.x,dzPlayer=player.z-pos.z;
   let move=false, dx=0,dz=0;
@@ -160,6 +207,7 @@ const prologue = {
 
 
 
+
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id); const audio=window.GameAudio?new window.GameAudio():null;let renderer;
@@ -175,7 +223,7 @@ function cylinder(rt,rb,h,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE
 function surface(base,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);let n=seed;for(let i=0;i<400;i++){n=(n*1664525+1013904223)>>>0;let x=n%128;n=(n*1664525+1013904223)>>>0;let y=n%128;ctx.fillStyle=i%2?'rgba(0,0,0,.10)':'rgba(255,255,255,.08)';ctx.fillRect(x,y,i%9===0?3:1,i%7===0?2:1)}const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);return tex}
 M.ground.map=surface('#ffffff',42);M.road.map=surface('#ffffff',73);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-createRoad(box,M);createStreetDetails(THREE,scene,M,box);
+createRoad(box,M);createStreetDetails(THREE,scene,M,box);createNeighbourhood(THREE,scene);
 const obstacles=[];
 const environmentLoader=window.WorldAssets?new window.WorldAssets(new GLTFLoader()):null;
 const worldTasks=[];let environmentFailures=0,buildingIndex=0,envReady=!environmentLoader;
@@ -291,13 +339,13 @@ window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readySta
 const places={friend:npcs.friend.root.position,manager:npcs.manager.root.position,shop:npcs.shop.root.position,dj:npcs.dj.root.position,host:npcs.host.root.position,kid:npcs.kid.root.position,vera:npcs.vera.root.position,date:new THREE.Vector3(22,0,-9),park:new THREE.Vector3(15,0,-13),secret:new THREE.Vector3(-29,0,4),poster:new THREE.Vector3(-5,0,-20)};
 const marker=new THREE.Mesh(new THREE.TorusGeometry(1.3,.08,8,32),new THREE.MeshBasicMaterial({color:0xe3ff69}));marker.rotation.x=Math.PI/2;marker.position.y=.2;scene.add(marker);
 let state,paused=false,dialogOpen=false,elapsed=0,toastTimer=0,dashCooldown=0,dashTime=0,speed=0,walkCycle=0,jumpVelocity=0,cameraYaw=0,inCar=false,carSpeed=0,deliveryTime=0,quality='high';const input={x:0,z:0,keys:{}}, clock=new THREE.Clock();const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-const SAVE='shapel-legend-save-v1';let canSave=true;function save(){try{state.x=hero.root.position.x;state.z=hero.root.position.z;state.carX=ride.group.position.x;state.carZ=ride.group.position.z;state.carYaw=ride.group.rotation.y;state.driving=inCar;localStorage.setItem(SAVE,JSON.stringify(state))}catch(e){if(canSave)toast('Сохранение недоступно в этом браузере');canSave=false}}
+const SAVE='shapel-legend-save-v1';let canSave=true;function save(){try{state.x=hero.root.position.x;state.z=hero.root.position.z;state.carX=ride.group.position.x;state.carZ=ride.group.position.z;state.carYaw=ride.group.rotation.y;state.driving=inCar;state.mashaX=npcs.vera.root.position.x;state.mashaZ=npcs.vera.root.position.z;localStorage.setItem(SAVE,JSON.stringify(state))}catch(e){if(canSave)toast('Сохранение недоступно в этом браузере');canSave=false}}
 function load(){try{return decodeSave(localStorage.getItem(SAVE),cl)}catch(e){return null}}
-function sync(){const resident=npcs.vera,meeting=state.date===1||state.date===2;const homeZ=meeting?-9:9;if(resident.homeZ!==homeZ){resident.homeZ=homeZ;resident.homeX=22;resident.root.position.set(22,0,homeZ);resident.behavior.index=1;resident.behavior.wait=0}let t=targetIds[state.stage];marker.visible=!!t;if(t){marker.position.x=places[t].x;marker.position.z=places[t].z}$('cells').textContent=state.rep;$('points').textContent=state.money;$('mission').textContent=goals[state.stage];$('missionHint').textContent=hints[state.stage]}
+function sync(){let t=targetIds[state.stage];marker.visible=!!t;if(t){marker.position.x=places[t].x;marker.position.z=places[t].z}$('cells').textContent=state.rep;$('points').textContent=state.money;$('mission').textContent=goals[state.stage];$('missionHint').textContent=hints[state.stage]}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');toastTimer=3}
 function closeDialog(){dialogOpen=false;paused=false;$('modal').classList.add('hidden');$('choices').replaceChildren();$('modalBtn').classList.remove('hidden');clock.getDelta()}
 function dialog(label,title,text,choices){dialogOpen=true;paused=true;input.keys={};input.x=input.z=0;$('stick').style.transform='translate(0,0)';$('modalIcon').textContent='✦';$('modalLabel').textContent=label;$('modalTitle').textContent=title;$('modalText').textContent=text;$('modal').classList.remove('hidden');$('choices').replaceChildren();$('modalBtn').classList.toggle('hidden',!!choices);$('modalBtn').onclick=closeDialog;if(choices)for(let c of choices){let b=document.createElement('button');b.textContent=c[0];b.onclick=()=>{if(audio)audio.play();closeDialog();c[1]()};$('choices').appendChild(b)}}
-function begin(data){if(!modelReady||!carReady||!envReady)return;state=data;jumpVelocity=0;carSpeed=0;deliveryTime=0;hero.root.rotation.y=Math.PI;ride.group.position.set(Number.isFinite(data.carX)?cl(data.carX,-31,31):-13,0,Number.isFinite(data.carZ)?cl(data.carZ,-31,31):5);ride.group.rotation.y=Number.isFinite(data.carYaw)?data.carYaw:0;inCar=data.driving===true;hero.root.visible=!inCar;hero.root.position.set(inCar?ride.group.position.x:data.x,0,inCar?ride.group.position.z:data.z);paused=false;$('menu').classList.add('hidden');$('ui').classList.remove('hidden');sync();if(state.stage===0)dialog('ПРОЛОГ','Утро больших планов',prologue.opening);clock.getDelta()}
+function begin(data){if(!modelReady||!carReady||!envReady)return;state=data;const resident=npcs.vera;resident.homeX=22;resident.homeZ=state.date===2?-9:9;resident.root.position.set(Number.isFinite(data.mashaX)?cl(data.mashaX,20,24):22,0,Number.isFinite(data.mashaZ)?cl(data.mashaZ,-9,10):(state.date===2?-9:9));resident.behavior.index=1;resident.behavior.wait=0;jumpVelocity=0;carSpeed=0;deliveryTime=0;hero.root.rotation.y=Math.PI;ride.group.position.set(Number.isFinite(data.carX)?cl(data.carX,-31,31):-13,0,Number.isFinite(data.carZ)?cl(data.carZ,-31,31):5);ride.group.rotation.y=Number.isFinite(data.carYaw)?data.carYaw:0;inCar=data.driving===true;hero.root.visible=!inCar;hero.root.position.set(inCar?ride.group.position.x:data.x,0,inCar?ride.group.position.z:data.z);paused=false;$('menu').classList.add('hidden');$('ui').classList.remove('hidden');sync();if(state.stage===0)dialog('ПРОЛОГ','Утро больших планов',prologue.opening);clock.getDelta()}
 function advance(n,rep=0,money=0){if(audio)audio.play();state.stage=n;state.rep+=rep;state.money+=money;sync();save()}
 function isBlocked(x,z){return obstacles.some(o=>Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd)||(!inCar&&Math.hypot(x-ride.group.position.x,z-ride.group.position.z)<1.7)}
 function canEnterCar(p){return dist(p,ride.group.position)<3.7&&!Object.values(places).some(v=>dist(p,v)<3)}
@@ -318,8 +366,8 @@ else if(state.stage===5&&dist(p,places.manager)<3){dialog(chapters[5],'Чья э
 ['Заявить, что всё сделал сам',()=>{state.choice='solo';advance(6,-1,20);dialog('РЕШЕНИЕ','Персональный бренд',prologue.solo) }]])}
 else if(state.stage===6&&dist(p,places.host)<3){state.ending=state.rep>=5&&state.choice==='team'?'legend':'scandal';let title=state.ending==='legend'?'Легенда района':'Легенда с оговорками';let text=state.ending==='legend'?prologue.teamEnding:prologue.soloEnding;advance(7,0,30);dialog('КОНЕЦ ПРОЛОГА',title,text+(state.friendship>0?prologue.friendGood:state.friendship<0?prologue.friendBrag:prologue.friendLegacy)+prologue.endNote)}
 else if(dist(p,places.shop)<3&&state.stage!==1&&state.delivery!==2){if(state.delivery===1)dialog('ДОСТАВКА','Маршрут открыт','Садись в автомобиль и отвези коробку на остановку. Время начнётся при посадке.');else dialog('ПОБОЧНОЕ ДЕЛО','Срочная доставка','Продавец: «Отвези коробку на остановку за 45 секунд. Осторожно: внутри что-то очень хрупкое. Моя надежда на пунктуальность».',[['Взять заказ',()=>{state.delivery=1;save();toast('Заказ принят: садись в автомобиль')}],['Позже',()=>{}]])}
-else if(state.date===1&&dist(p,places.date)<3){state.date=2;state.rep+=1;save();sync();dialog('ВСТРЕЧА В ПАРКЕ','Кофе без громких слов','Маша: «Не обязательно быть легендой, чтобы быть приятным собеседником».\nШапель: «Отлично, значит моё резюме на три страницы было лишним».\n\nОни договариваются встретиться снова. +1 репутации.')}
-else if(dist(p,places.vera)<3){if(state.date===0)dialog('ЗНАКОМСТВО','Разговор с Машей','Маша — взрослая художница, которая готовит районный фестиваль. Она спрашивает, чем Шапель действительно интересуется.',[['Честно: пока ищу своё дело',()=>{state.date=1;state.rep+=1;save();sync();dialog('НОВОЕ ЗНАКОМСТВО','Приглашение','Маша: «За честность плюс. Я собираюсь в парк за кофе. Приходи, если хочешь поговорить». Место встречи отмечено синей точкой.') }],['Сказать, что я директор района',()=>{state.rep-=1;state.date=3;save();sync();dialog('РАЗГОВОР','Неловкая пауза','Маша: «Тогда, директор, начните с того, чтобы не назначать себя директором». Она уходит на встречу с друзьями.') }]]);else dialog('МАША','Продолжение',state.date===1?'«Я буду в парке, у аллеи».':state.date===2?'«Привет! Сегодня без директора района?»':'«Здравствуйте, директор. У вас, наверное, много дел».')}
+else if(state.date===1&&dist(p,places.date)<3&&dist(p,places.vera)<3&&dist(places.vera,places.date)<1){state.date=2;state.rep+=1;save();sync();dialog('ВСТРЕЧА В ПАРКЕ','Кофе без громких слов','Маша: «Не обязательно быть легендой, чтобы быть приятным собеседником».\nШапель: «Отлично, значит моё резюме на три страницы было лишним».\n\nОни договариваются встретиться снова. +1 репутации.')}
+else if(dist(p,places.vera)<3){if(state.date===0)dialog('ЗНАКОМСТВО','Разговор с Машей','Маша — взрослая художница, которая готовит районный фестиваль. Она спрашивает, чем Шапель действительно интересуется.',[['Честно: пока ищу своё дело',()=>{state.date=1;state.rep+=1;save();sync();dialog('НОВОЕ ЗНАКОМСТВО','Приглашение','Маша: «За честность плюс. Я собираюсь в парк за кофе. Приходи, если хочешь поговорить». Место встречи отмечено синей точкой.') }],['Сказать, что я директор района',()=>{state.rep-=1;state.date=3;save();sync();dialog('РАЗГОВОР','Неловкая пауза','Маша: «Тогда, директор, начните с того, чтобы не назначать себя директором». Она уходит на встречу с друзьями.') }]]);else dialog('МАША','Продолжение',state.date===1?'«Иду к аллее. Встретимся там».':state.date===2?'«Привет! Сегодня без директора района?»':'«Здравствуйте, директор. У вас, наверное, много дел».')}
 else if(dist(p,places.kid)<3){if(state.side===0){state.side=1;save();dialog('ПОБОЧНОЕ ДЕЛО','Потерянная наклейка','Местный коллекционер просит найти его редкую наклейку. Говорит, ветер унёс её в сторону западной парковки. Ищи там, где заканчиваются дома.')}else if(state.side===2){state.side=3;state.inventory=state.inventory.filter(x=>x!=='Редкая наклейка');state.rep+=2;state.money+=15;save();sync();dialog('ДЕЛО ЗАКРЫТО','Коллекция спасена','«Спасибо! Это лимитированный выпуск. Таких всего десять тысяч». +2 репутации, +15 рублей.')}else dialog('ЖИТЕЛЬ','Коллекционер',state.side===1?'«Ищи на западной парковке, за домом!»':'«Моя коллекция в безопасности. Пока не подует ветер».')}
 else if(dist(p,places.secret)<3){if(state.side===1){state.side=2;state.inventory.push('Редкая наклейка');save();dialog('НАХОДКА','Редкая наклейка','На обороте написано: «Не является финансовой рекомендацией». Верни её коллекционеру.')}else if(!state.secret){state.secret=true;state.money+=10;save();sync();dialog('СЕКРЕТ','Сокровище парковки','Ты нашёл 10 рублей и записку: «Если ищете смысл жизни — он уехал на автобусе».')}else toast('Здесь больше ничего нет')}
 else if(dist(p,places.friend)<3){dialog('АРТЁМ ДЕРБАН','Стратег на связи',state.friendship>0?'«Мы команда. Я отвечаю за план, ты за последствия. Шучу. Почти».':state.friendship<0?'«Я всё ещё рядом для масштаба. Считай это моей ролью в операции».':'«У меня есть план. Теперь бы узнать, для чего».')}
@@ -332,7 +380,16 @@ function exitCar(){if(Math.abs(carSpeed)>1){toast('Сначала останов
 function drive(dt){let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0);let iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0);let throttle=cl(-iz,-1,1),steer=cl(ix,-1,1);carSpeed=cl(carSpeed+throttle*10*dt,-5,12);carSpeed*=Math.exp(-(Math.abs(throttle)>.1?.35:2.2)*dt);if(Math.abs(carSpeed)>.2)ride.group.rotation.y-=steer*1.5*dt*(carSpeed>0?1:-1)*Math.min(1,Math.abs(carSpeed)/3);let yaw=ride.group.rotation.y,x=ride.group.position.x+Math.sin(yaw)*carSpeed*dt,z=ride.group.position.z+Math.cos(yaw)*carSpeed*dt;let blocked=Math.abs(x)>31||Math.abs(z)>30;for(const [ox,oz] of [[0,0],[1.4,0],[-1.4,0],[0,1.8],[0,-1.8]]){let px=x+ox*Math.cos(yaw)+oz*Math.sin(yaw),pz=z-ox*Math.sin(yaw)+oz*Math.cos(yaw);if(isBlocked(px,pz))blocked=true}if(blocked){carSpeed=0}else{ride.group.position.x=x;ride.group.position.z=z}hero.root.position.set(ride.group.position.x,0,ride.group.position.z);
 if(state.delivery===1){if(deliveryTime<=0)deliveryTime=45;deliveryTime-=dt;if(dist(ride.group.position,places.dj)<4){state.delivery=2;state.money+=30;state.rep+=2;deliveryTime=0;save();sync();dialog('ДОСТАВКА ЗАВЕРШЕНА','Успели!','Диджей открывает коробку: внутри ещё одна коробка и записка «не трясти». +30 рублей и +2 репутации.')}else if(deliveryTime<=0){deliveryTime=0;state.delivery=0;save();toast('Время вышло. Заказ можно взять снова у продавца.')}}}
 function update(dt){if(!state||paused)return;elapsed+=dt;dashCooldown=Math.max(0,dashCooldown-dt);dashTime=Math.max(0,dashTime-dt);if(input.keys.q)cameraYaw+=dt*1.8;if(input.keys.r)cameraYaw-=dt*1.8;
-updateNpcBehavior(npcs,hero.root.position,ride.group.position,obstacles,dt);
+// An authored short route through the existing park, never a position jump.
+const resident=npcs.vera, rp=resident.root.position;
+const travelling=state.date===1&&Math.hypot(rp.x-22,rp.z+9)>.15;
+updateNpcBehavior(npcs,hero.root.position,ride.group.position,obstacles,dt,travelling?resident:null);
+if(travelling){
+ const dx=22-rp.x,dz=-9-rp.z,d=Math.hypot(dx,dz),step=Math.min(d,2*dt),nx=rp.x+dx/d*step,nz=rp.z+dz/d*step;
+ const blocked=obstacles.some(o=>Math.abs(nx-o.x)<o.hw+.3&&Math.abs(nz-o.z)<o.hd+.3)||Math.hypot(nx-ride.group.position.x,nz-ride.group.position.z)<2.1||Math.hypot(nx-hero.root.position.x,nz-hero.root.position.z)<1.05;
+ if(blocked){resident.behavior.state='waiting'}else{rp.x=nx;rp.z=nz;resident.behavior.state='walking';const angle=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(angle-resident.root.rotation.y),Math.cos(angle-resident.root.rotation.y));resident.root.rotation.y+=delta*(1-Math.exp(-dt*6));}
+ if(Math.hypot(rp.x-22,rp.z+9)<=.15){resident.homeX=22;resident.homeZ=-9;resident.behavior.index=1;resident.behavior.wait=0}
+}
 if(inCar){drive(dt);if(toastTimer>0&&(toastTimer-=dt)<=0)$('toast').classList.add('hidden');$('prompt').classList.remove('hidden');$('prompt').textContent=state.delivery===1?'ДОСТАВКА: '+Math.ceil(deliveryTime)+' С · ДЕЙСТВИЕ — ВЫХОД':'ДЕЙСТВИЕ — ВЫЙТИ ИЗ АВТО';return}
 if(jumpVelocity!==0||hero.root.position.y>0){jumpVelocity-=16*dt;hero.root.position.y+=jumpVelocity*dt;if(hero.root.position.y<=0){hero.root.position.y=0;jumpVelocity=0}}
 let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0),iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0),len=Math.hypot(ix,iz),moving=len>.12;

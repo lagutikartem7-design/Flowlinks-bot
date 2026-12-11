@@ -19,7 +19,7 @@ environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes
 # This project uses named ES-module exports/imports. The standalone legacy bundle
 # is assembled in dependency order; no runtime module fetches are needed offline.
 import re
-module_paths = ['src/world/road.js', 'src/world/streets.js', 'src/npc/behavior.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/missions/prologue-text.js', 'src/main.js']
+module_paths = ['src/world/road.js', 'src/world/streets.js', 'src/world/neighbourhood.js', 'src/npc/behavior.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/missions/prologue-text.js', 'src/main.js']
 parts = []
 for name in module_paths:
     text = (game / name).read_text(encoding='utf-8')
@@ -53,7 +53,7 @@ with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) 
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
     z.write(ROOT / 'scripts/rig_shapel_experimental.py', 'scripts/rig_shapel_experimental.py')
     z.write(ROOT / 'scripts/optimize_shapel.py', 'scripts/optimize_shapel.py')
-    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs'):
+    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs', 'browser_fragment_gameplay.cjs'):
         z.write(ROOT / 'tests' / name, 'tests/' + name)
 for filename in ('shapel-3d-html.zip', 'shapel-3d-source.zip'):
     with ZipFile(ROOT / filename) as z:

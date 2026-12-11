@@ -14,8 +14,9 @@ export function initNpcBehavior(npcs) {
   n.behavior={profile:profiles[id],index:1,wait:0,phase:0,state:'walking'};
  }
 }
-export function updateNpcBehavior(npcs, player, car, obstacles, dt) {
+export function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null) {
  for (const n of Object.values(npcs)) {
+  if(n===skip)continue;
   const b=n.behavior,p=b.profile,pos=n.root.position;
   const dxPlayer=player.x-pos.x,dzPlayer=player.z-pos.z;
   let move=false, dx=0,dz=0;

@@ -16,7 +16,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  assert.equal(await page.evaluate(()=>window.__qa.state.stage),4);await go('dj');await page.locator('#choices button').nth(0).click();await close();
  await go('manager');await page.locator('#choices button').nth(0).click();await close();await go('host');assert.equal(await page.evaluate(()=>window.__qa.state.ending),'legend');await close();
  await go('kid');await close();await go('secret');await close();await go('kid');await close();assert.equal(await page.evaluate(()=>window.__qa.state.side),3);
- await go('vera');await page.locator('#choices button').first().click();await close();await go('date');await close();assert.equal(await page.evaluate(()=>window.__qa.state.date),2);
+ await go('vera');await page.locator('#choices button').first().click();await close();await page.evaluate(()=>{const q=window.__qa;q.hero.root.position.set(10,0,4);for(let i=0;i<220;i++)q.update(.05)});await go('date');await close();assert.equal(await page.evaluate(()=>window.__qa.state.date),2);
  await go('shop');await page.locator('#choices button').first().click();assert.equal(await page.evaluate(()=>window.__qa.state.delivery),1);
  await page.evaluate(()=>{const q=window.__qa;q.hero.root.position.set(q.ride.group.position.x+2.5,0,q.ride.group.position.z)});await page.locator('#action').click();assert.equal(await page.evaluate(()=>window.__qa.state.driving),true);
  const before=await page.evaluate(()=>({x:window.__qa.ride.group.position.x,z:window.__qa.ride.group.position.z}));
