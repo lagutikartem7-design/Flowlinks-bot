@@ -136,9 +136,9 @@ const prologue = {
 (()=>{
 const $=id=>document.getElementById(id); const audio=window.GameAudio?new window.GameAudio():null;let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){$('error').textContent='Не удалось запустить 3D. Откройте игру в Chrome или другом браузере с поддержкой WebGL.';$('error').classList.remove('hidden');return}
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;$('game').appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x90c0c3);scene.fog=new THREE.Fog(0x90c0c3,48,110);const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,180);
-scene.add(new THREE.HemisphereLight(0xdbfaff,0x546d47,2));const sun=new THREE.DirectionalLight(0xffe7bb,2.7);sun.position.set(-18,38,14);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:.5,far:100});sun.shadow.bias=-.0002;scene.add(sun);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;$('game').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa2c5c5);scene.fog=new THREE.Fog(0xa2c5c5,48,110);const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,180);
+scene.add(new THREE.HemisphereLight(0xfff4de,0x687267,1.6));const sun=new THREE.DirectionalLight(0xffe8ce,2.2);sun.position.set(-18,38,14);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:.5,far:100});sun.shadow.bias=-.0002;scene.add(sun);
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.85,...extra});const M={ground:mat(0x92a477),road:mat(0x555f5c),concrete:mat(0xb7b6a1),white:mat(0xe5dac4),dark:mat(0x253b38),green:mat(0x648b45),lime:mat(0xc3eb52),brown:mat(0x936b4a),skin:mat(0xe2ae83),blue:mat(0x789eab),glass:mat(0x769da5,{metalness:.2,roughness:.28}),red:mat(0xc96d59),yellow:mat(0xe6c065),black:mat(0x2a3332)};
 function box(w,h,d,m,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function sphere(r,m,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
@@ -158,7 +158,7 @@ function building(x,z,w,d,h,color){
  obstacles.push({x,z,hw:w/2+.55,hd:d/2+.55,height:h});
  for(let yy=2;yy<h-.5;yy+=2.1)for(let xx=-w/2+1.2;xx<w/2-.4;xx+=2){box(.9,1,.08,M.glass,x+xx,yy,z+d/2+.05,fallback);box(.9,1,.08,M.glass,x+xx,yy,z-d/2-.05,fallback)}
  for(let zz=-d/2+1.2;zz<d/2-.4;zz+=2)for(let yy=2;yy<h-.5;yy+=2.1){box(.08,1,.9,M.glass,x+w/2+.05,yy,z+zz,fallback);box(.08,1,.9,M.glass,x-w/2-.05,yy,z+zz,fallback)}
- const name=['building-a','building-d','building-g'][buildingIndex++%3];loadWorldModel(name,{x,z,width:w,height:h,depth:d},fallback)
+ const name=['building-a','building-b','building-d','building-g','building-h'][buildingIndex++%5];loadWorldModel(name,{x,z,width:w,height:h,depth:d},fallback)
 }
 building(-24,-22,14,11,12,0xbda990);building(22,-23,16,11,11,0xccb09b);building(-25,22,15,10,10,0xb5b7a1);building(25,23,15,11,13,0xb8a9a0);building(0,-31,20,8,8,0xb88068);
 function tree(x,z){const fallback=new THREE.Group();scene.add(fallback);cylinder(.28,.4,3.5,M.brown,x,1.75,z,fallback);sphere(1.5,M.green,x,4.1,z,fallback);sphere(1.05,M.green,x-.8,3.7,z+.5,fallback);sphere(1.05,M.green,x+.8,3.9,z-.3,fallback);loadWorldModel('tree-oak',{x,z,width:3.5,height:5.4,depth:3.5},fallback)}
@@ -169,7 +169,7 @@ for(const [x,z,w,h,d] of [[10,17,1.5,1.3,1], [14,17,1.5,1.3,1], [17,10,1.2,1.1,.
  loadWorldModel('suburban-planter',{x,z,width:w,height:h,depth:d},null);
 for(const [x,z,w,h] of [[-15,16,2.3,3.8], [15,19,2.3,3.8], [27,15,2,3.1], [-22,-12,2,3.1]])
  loadWorldModel(h>3.5?'suburban-tree-large':'suburban-tree-small',{x,z,width:w,height:h,depth:w},null);
-window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
+
 
 function lamp(x,z){cylinder(.1,.16,5,M.dark,x,2.5,z);box(1,.18,.5,M.dark,x+.35,4.9,z);sphere(.2,mat(0xffe9a1,{emissive:0xffd35d,emissiveIntensity:1}),x+.5,4.7,z)}[[-8,-8],[8,-8],[-8,8],[8,8],[-18,2],[18,2]].forEach(v=>lamp(...v));
 function car(x,z,color,movable=false){const group=new THREE.Group();scene.add(group);group.position.set(x,0,z);const fallback=new THREE.Group();group.add(fallback);box(1.7,.8,3.4,mat(color),0,.75,0,fallback);box(1.5,.7,1.8,M.glass,0,1.45,-.2,fallback);for(const a of [-.82,.82])for(const b of [-1.05,1.05]){const w=cylinder(.34,.34,.2,M.black,a,.35,b,fallback);w.rotation.z=Math.PI/2}if(!movable)obstacles.push({x,z,hw:1.1,hd:2,height:2});return {group,fallback}}
@@ -191,9 +191,16 @@ const hero=character(0x39463b,true);scene.add(hero.root);hero.root.position.set(
 // The supplied GLB contains separate meshes, not a rig. We keep every mesh and
 // pivot the existing limb parts as rigid groups; this is not skinned animation.
 hero.body.visible=false;
-let modelReady=false,modelParts=null,heroModel=null;
-new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character.glb',gltf=>{
+let modelReady=false,modelParts=null,heroModel=null,heroMixer=null,heroAction=null,heroClips=null;
+new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character_skinned.glb',gltf=>{
  const model=gltf.scene;model.updateMatrixWorld(true);
+ // Real GLB skin and authored test clips. The original unrigged file remains
+ // supported as a compatibility fallback, with its original rigid pivots.
+ if(gltf.animations && gltf.animations.length){
+   heroMixer=new THREE.AnimationMixer(model);heroClips={};
+   for(const clip of gltf.animations)heroClips[clip.name]=heroMixer.clipAction(clip);
+   heroAction=heroClips.Idle||heroClips.Walk;if(heroAction)heroAction.play();
+ }else{
  const groups={l:new THREE.Group(),r:new THREE.Group(),la:new THREE.Group(),ra:new THREE.Group()};
  const root=model.getObjectByName('world')||model;
  groups.l.position.set(-.17,.88,0);groups.r.position.set(.17,.88,0);groups.la.position.set(-.43,1.75,0);groups.ra.position.set(.43,1.75,0);
@@ -208,14 +215,39 @@ new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character.glb',gltf=>{
    else if(/^(sleeve_(upper|lower)_R|cuff_R|hand_R)/.test(n))part='ra';
    if(part)groups[part].attach(child);
  }
+
+ modelParts=groups;
+ }
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
- model.scale.setScalar(1.12);hero.root.add(model);heroModel=model;modelParts=groups;modelReady=true;
+ model.scale.setScalar(1.12);hero.root.add(model);heroModel=model;modelReady=true;
  characterReady=true;readyState();
 },undefined,err=>{$('modelStatus').textContent='Не удалось загрузить модель. Откройте автономный HTML из ZIP в браузере с поддержкой WebGL.';console.error('GLB load error:',err)});
 
 // Compact neighbourhood with named residents, activity points and props.
 function npc(x,z,color){let a=character(color);a.root.position.set(x,0,z);scene.add(a.root);return a}
 const npcs={friend:npc(-5,9,0x536b88),manager:npc(-11,12,0xa97756),shop:npc(12,12,0x648b87),dj:npc(-13,-8,0xa66c81),host:npc(3,-18,0x657ca0),kid:npc(19,3,0xb18d4f),vera:npc(22,9,0x8b6b98)};for(const n of Object.values(npcs)){n.homeX=n.root.position.x;n.homeZ=n.root.position.z}initNpcBehavior(npcs);
+// Two independently rigged Quaternius models. Each is loaded once and is not
+// cloned: SkeletonUtils would be required to duplicate a skinned instance.
+const characterActors=[];
+function loadVisualCharacter(name,parent,hideFallback){
+ if(!environmentLoader)return;
+ worldTasks.push(new Promise((resolve,reject)=>{
+  const url=(window.SHAPEL_CHARACTERS||{})[name]||'assets/characters/'+name+'.glb';
+  new GLTFLoader().load(url,g=>{
+   const model=g.scene;model.updateMatrixWorld(true);
+   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+   if(!Number.isFinite(size.y)||size.y<=0){reject(new Error('Invalid character bounds: '+name));return}
+   const scale=2.7/size.y;model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});parent.add(model);if(hideFallback)hideFallback.visible=false;
+   const mixer=new THREE.AnimationMixer(model),clips={};for(const c of g.animations)clips[c.name]=mixer.clipAction(c);
+   const action=clips.Idle||clips.Idle_Neutral;if(action)action.play();characterActors.push({name,mixer,clips,action});resolve();
+  },undefined,reject);
+ }).catch(err=>{environmentFailures++;console.error('Character failed:',name,err)}));
+}
+loadVisualCharacter('artem',npcs.friend.root,npcs.friend.body);
+const mashaRoot=new THREE.Group();mashaRoot.position.set(17,0,17);scene.add(mashaRoot);loadVisualCharacter('masha',mashaRoot,null);
+window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
+
 function sign(label,x,z,color=0x253b38){let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;let ctx=canvas.getContext('2d');ctx.fillStyle='#273e37';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e5f2be';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(label,256,82);let tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;let m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});let board=new THREE.Mesh(new THREE.PlaneGeometry(4,1),m);board.position.set(x,3,z);scene.add(board);box(.12,2.5,.12,M.dark,x-1.8,1.25,z);box(.12,2.5,.12,M.dark,x+1.8,1.25,z)}
 sign('МАГАЗИН',12,15);sign('ДОМ КУЛЬТУРЫ',3,-21);sign('ОСТАНОВКА',-13,-11);sign('ПАРК',19,6);
 // Repeated street details, intentionally kept low-poly for mobile.
@@ -281,7 +313,7 @@ marker.scale.setScalar(1+Math.sin(elapsed*4)*.1);if(toastTimer>0&&(toastTimer-=d
 
 function drawMap(){let c=$('minimap').getContext('2d');c.clearRect(0,0,150,150);c.strokeStyle='#ffffff33';c.lineWidth=16;c.beginPath();c.moveTo(0,75);c.lineTo(150,75);c.moveTo(75,0);c.lineTo(75,150);c.stroke();function dot(v,color,r){c.fillStyle=color;c.beginPath();c.arc(75+v.x*2,75+v.z*2,r,0,7);c.fill()}if(targetIds[state.stage])dot(places[targetIds[state.stage]],'#dbff65',6);if(state.side<3)dot(places.kid,'#8dd2ef',4);if(state.delivery===1)dot(places.dj,'#ff9e6d',5);if(state.date===1)dot(places.date,'#8dd2ef',5);dot(ride.group.position,'#ffa26b',3);dot(hero.root.position,'#fff',5)}
 function cameraUpdate(dt){updateCamera({THREE,camera,hero,obstacles,cameraYaw,dt,width:innerWidth,height:innerHeight})}
-function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);update(dt);cameraUpdate(dt);renderer.render(scene,camera);if(state)drawMap()}animate();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);update(dt);if(heroMixer&&state&&!paused){let desired=(speed>.5&&!inCar?heroClips.Walk:heroClips.Idle)||heroAction;if(desired&&desired!==heroAction){desired.reset().play();if(heroAction)heroAction.crossFadeTo(desired,.22,false);heroAction=desired}heroMixer.update(dt)}if(state&&!paused){for(const actor of characterActors){let desired=(actor.name==='artem'&&npcs.friend.behavior.state==='walking'?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}actor.mixer.update(dt)}}cameraUpdate(dt);renderer.render(scene,camera);if(state)drawMap()}animate();
 $('start').onclick=()=>{begin(defaultState());save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}
 function setQuality(q){quality=q;renderer.shadowMap.enabled=q!=='low';renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight);sun.shadow.needsUpdate=true;toast('Качество: '+({high:'высокое',medium:'среднее',low:'низкое'}[q]))};

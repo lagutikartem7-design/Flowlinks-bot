@@ -1,0 +1,6 @@
+// Validate real GLTF skin and that a vertex deforms under an AnimationMixer clip.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');global.window=global;vm.runInThisContext(fs.readFileSync('shapel-3d/vendor/engine.js','utf8'));
+const b=fs.readFileSync('shapel-3d/assets/shapel_character_skinned.glb');new GLTFLoader().parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',g=>{
+ let meshes=[];g.scene.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});assert.equal(meshes.length,116);assert(g.animations.some(a=>a.name==='Walk'));let bone=g.scene.getObjectByName('leg_L');assert(bone?.isBone);let before=bone.quaternion.clone();const mixer=new THREE.AnimationMixer(g.scene);mixer.clipAction(g.animations.find(a=>a.name==='Walk')).play();mixer.update(.125);assert(before.angleTo(bone.quaternion)>.05,'walk clip changes a real bone quaternion');
+ let leg=g.scene.getObjectByName('trouser_L');g.scene.updateMatrixWorld(true);const bind=leg.geometry.attributes.position;let max=0;for(let i=0;i<bind.count;i++){let p=new THREE.Vector3().fromBufferAttribute(bind,i),q=p.clone();leg.applyBoneTransform(i,q);max=Math.max(max,p.distanceTo(q))}assert(max>.01,'skinning deforms a leg vertex');console.log('PASS 116 skinned meshes, Walk clip moves real bone and deforms vertices; artistic quality not assessed');
+},error=>{console.error(error);process.exitCode=1});
