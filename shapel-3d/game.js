@@ -1,13 +1,42 @@
 // Three non-overlapping road boxes: a shared intersection and two end arms.
 // A stylized surface fits the current low-poly scene; no coplanar PBR overlays.
-function createRoad(box, materials) {
-  box(68, .12, 14, materials.road, 0, .06, 0);
-  for (const z of [-20.5, 20.5]) box(14, .12, 27, materials.road, 0, .06, z);
+function createRoad(box, materials, roadUV) {
+  const center=box(68, .12, 14, materials.road, 0, .06, 0);
+  roadUV(center.geometry,0,0);
+  for (const z of [-20.5, 20.5]) {const arm=box(14, .12, 27, materials.road, 0, .06, z);roadUV(arm.geometry,0,z);}
   for (let i = -30; i <= 30; i += 6) {
     box(2.5, .03, .14, materials.white, i, .15, 0);
     // Leave space for the central crossing and the instanced zebra crossings.
     if (i !== 0 && Math.abs(i) !== 6) box(.14, .03, 2.5, materials.white, 0, .15, i);
   }
+}
+
+// World-space UVs on the existing solid road meshes: no overlapping overlay.
+// Top and bottom use X/Z; sides use X/Y or Z/Y to avoid degenerate UVs.
+function setRoadUV(geometry, x, z, THREE) {
+ const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal'),uv=geometry.getAttribute('uv');
+ for(let i=0;i<p.count;i++){
+  const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i));
+  if(ny>.5)uv.setXY(i,(p.getX(i)+x)/4,(p.getZ(i)+z)/4);
+  else if(nx>.5)uv.setXY(i,(p.getZ(i)+z)/4,p.getY(i)/4);
+  else uv.setXY(i,(p.getX(i)+x)/4,p.getY(i)/4);
+ }
+ uv.needsUpdate=true;
+ geometry.setAttribute('uv1',new THREE.BufferAttribute(new Float32Array(uv.array),2));
+ geometry.setAttribute('uv2',new THREE.BufferAttribute(new Float32Array(uv.array),2));
+}
+// Apply maps atomically only once all four loaded; failure retains existing fallback.
+async function loadAsphalt(material, THREE, renderer, urls) {
+ const loader=new THREE.TextureLoader();
+ const names=['color','normal','roughness','ao'];
+ const all=await Promise.allSettled(names.map(n=>new Promise((resolve,reject)=>loader.load(urls[n],resolve,undefined,reject))));
+ if(all.some(x=>x.status==='rejected')){for(const x of all)if(x.status==='fulfilled')x.value.dispose();throw new Error('Asphalt texture load failed')}
+ const textures=all.map(x=>x.value);
+ for(const texture of textures){texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());}
+ textures[0].colorSpace=THREE.SRGBColorSpace;
+ const previous=material.map;material.map=textures[0];material.normalMap=textures[1];material.roughnessMap=textures[2];material.aoMap=textures[3];
+ material.color.setHex(0x929996);material.roughness=1;material.metalness=0;material.aoMapIntensity=.6;material.normalScale.set(.45,.45);material.needsUpdate=true;if(previous&&previous!==material.map)previous.dispose();
+ return textures;
 }
 
 // Low-poly sidewalks and instanced crossing stripes. Purely decorative: the
@@ -173,18 +202,18 @@ function decodeSave(raw, clamp) {
 }
 
 const chapters=['ПРОЛОГ · Операция «Грязнулька»','ПРОЛОГ · Свидетель у магазина','ПРОЛОГ · Разговор с диджеем','ПРОЛОГ · Пропавшая колонка','ПРОЛОГ · Проверка звука','ПРОЛОГ · Честное слово','ПРОЛОГ · Слово со сцены','ПРОЛОГ · Что дальше'];
-const goals=['Поговори с Артёмом во дворе','Расспроси продавца о колонке','Расспроси диджея на остановке','Найди колонку в парке','Вернись к диджею','Обсуди план с организатором','Выступи у дома культуры','Район открыт для исследования'];
+const goals=['Поговори с Дербаном во дворе','Расспроси продавца о колонке','Расспроси диджея на остановке','Найди колонку в парке','Вернись к диджею','Обсуди план с организатором','Выступи у дома культуры','Район открыт для исследования'];
 const hints=['Жёлтое кольцо и точка на карте ведут к цели','Магазин справа от двора','У остановки слышали странный звук','Колонка спрятана за деревьями','Проверь питание вместе с диджеем','Время решить, кто получит благодарность','Последствия зависят от репутации и твоего решения','Поговори с жителями или найди секрет'];
 const targetIds=['friend','shop','dj','park','dj','manager','host',null];
 
 // Only the playable opening is implemented. Later chapters are design material.
 const prologue = {
-  opening: 'Шапель решил, что пора найти ту самую — яркую, самостоятельную и с чувством юмора. План пока состоит из двух слов: «выйти из дома».\n\nВо дворе ждёт лучший друг Артём Дербан. Подойди к нему и нажми «Действие».',
-  friend: 'Артём: «Операция “Грязнулька” начинается с стратегии. Я, как эксперт по отношениям...»\nШапель: «Ты вчера полчаса мирился с кофемашиной».\nАртём: «И она согласилась меня выслушать».\n\nОрганизатору праздника срочно нужна колонка. Помочь вместе или потребовать эффектный выход?',
-  support: 'Шапель: «Сначала поможем, потом будем производить впечатление».\nАртём: «Вот это командная работа. Я уже назначил тебя ответственным».\n\nПродавец видел, куда увезли колонку. Артём останется помогать с подготовкой.',
-  brag: 'Шапель: «Я решу всё один. Ты можешь стоять рядом для масштаба».\nАртём: «Потрясающий план. Надеюсь, масштаб умеет чинить колонки».\n\nПродавец видел, куда увезли колонку. Артём остаётся во дворе.',
+  opening: 'Шапель решил, что пора найти ту самую — яркую, самостоятельную и с чувством юмора. План пока состоит из двух слов: «выйти из дома».\n\nВо дворе ждёт лучший друг Дербан. Подойди к нему и нажми «Действие».',
+  friend: 'Дербан: «Операция “Грязнулька” начинается с стратегии. Я, как эксперт по отношениям...»\nШапель: «Ты вчера полчаса мирился с кофемашиной».\nДербан: «И она согласилась меня выслушать».\n\nОрганизатору праздника срочно нужна колонка. Помочь вместе или потребовать эффектный выход?',
+  support: 'Шапель: «Сначала поможем, потом будем производить впечатление».\nДербан: «Вот это командная работа. Я уже назначил тебя ответственным».\n\nПродавец видел, куда увезли колонку. Дербан останется помогать с подготовкой.',
+  brag: 'Шапель: «Я решу всё один. Ты можешь стоять рядом для масштаба».\nДербан: «Потрясающий план. Надеюсь, масштаб умеет чинить колонки».\n\nПродавец видел, куда увезли колонку. Дербан остаётся во дворе.',
   shop: 'Продавец: «Колонку катили к остановке. Человек сказал, что это для парка. Я поверил: у него была очень убедительная тележка».\n\nШапель: «Первый свидетель найден. Даже без удостоверения».',
-  dj: 'Диджей: «Я отвёз колонку к парку для проверки. Потом меня отвлекли, и я ушёл. Артём тут ни при чём — я сам всё испортил».\n\nШапель: «Подозреваемый найден и тут же отпущен. Эффективно». Проверь парк.',
+  dj: 'Диджей: «Я отвёз колонку к парку для проверки. Потом меня отвлекли, и я ушёл. Дербан тут ни при чём — я сам всё испортил».\n\nШапель: «Подозреваемый найден и тут же отпущен. Эффективно». Проверь парк.',
   found: 'Колонка обнаружена у деревьев. На ней записка: «Проверка звука для праздника. Не включать, пока не проверен кабель».\n\nШапель забирает её и возвращается к диджею.',
   check: 'Диджей: «Кабель цел. Перед музыкой надо включить питание. Готов?»\n\nПодсказка на корпусе говорит то же самое.',
   success: 'Колонка ожила. Диджей возвращает её празднику и даёт Шапелю 10 рублей на дорогу. Осталось сказать организатору, как всё было.',
@@ -192,13 +221,14 @@ const prologue = {
   choice: 'Организатор: «Аппаратура на месте! Что скажем со сцены?»\n\nДиджей признал свою ошибку и помог вернуть звук. Можно рассказать правду или забрать заслугу себе.',
   team: 'Организатор кивает: «Честный рассказ убедительнее любого рекламного баннера». Отправляйся к сцене у дома культуры.',
   solo: 'Организатор удивлён, но не спорит. Диджей молчит и убирает телефон в карман. Пора выходить к сцене.',
-  teamEnding: 'Шапель благодарит диджея и жителей. Праздник начинается, а организатор рассказывает о городском мероприятии — туда как раз собирался Артём.',
+  teamEnding: 'Шапель благодарит диджея и жителей. Праздник начинается, а организатор рассказывает о городском мероприятии — туда как раз собирался Дербан.',
   soloEnding: 'Шапель объявляет себя единственным спасителем. Диджей включает запись своего признания, и жители узнают правду. Шапелю неловко, но праздник всё же начинается. Организатор рассказывает о городском мероприятии.',
-  friendGood: '\n\nАртём: «Помощь сработала лучше громких слов. Записываю: стратегия номер два».',
-  friendBrag: '\n\nАртём: «Ну что, масштаб справился? В городе предлагаю попробовать выступление без самонаграждения».',
-  friendLegacy: '\n\nАртём: «В городе будет интересно. Я уже придумал план — осталось проверить его на людях».',
+  friendGood: '\n\nДербан: «Помощь сработала лучше громких слов. Записываю: стратегия номер два».',
+  friendBrag: '\n\nДербан: «Ну что, масштаб справился? В городе предлагаю попробовать выступление без самонаграждения».',
+  friendLegacy: '\n\nДербан: «В городе будет интересно. Я уже придумал план — осталось проверить его на людях».',
   endNote: '\n\nКонец доступного пролога. Город и продолжение кампании ещё не созданы; существующие побочные дела доступны в районе.'
 };
+
 
 
 
@@ -223,10 +253,11 @@ function cylinder(rt,rb,h,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE
 function surface(base,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);let n=seed;for(let i=0;i<400;i++){n=(n*1664525+1013904223)>>>0;let x=n%128;n=(n*1664525+1013904223)>>>0;let y=n%128;ctx.fillStyle=i%2?'rgba(0,0,0,.10)':'rgba(255,255,255,.08)';ctx.fillRect(x,y,i%9===0?3:1,i%7===0?2:1)}const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);return tex}
 M.ground.map=surface('#ffffff',42);M.road.map=surface('#ffffff',73);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-createRoad(box,M);createStreetDetails(THREE,scene,M,box);createNeighbourhood(THREE,scene);
+createRoad(box,M,(geometry,x,z)=>setRoadUV(geometry,x,z,THREE));createStreetDetails(THREE,scene,M,box);createNeighbourhood(THREE,scene);
 const obstacles=[];
 const environmentLoader=window.WorldAssets?new window.WorldAssets(new GLTFLoader()):null;
 const worldTasks=[];let environmentFailures=0,buildingIndex=0,envReady=!environmentLoader;
+if(environmentLoader){const base='assets/pbr/asphalt-';const urls=window.SHAPEL_PBR||{color:base+'color.jpg',normal:base+'normal.png',roughness:base+'roughness.png',ao:base+'ao.jpg'};worldTasks.push(loadAsphalt(M.road,THREE,renderer,urls).catch(err=>{environmentFailures++;console.error('Asphalt failed; procedural fallback retained',err)}));}
 function loadWorldModel(name,spec,fallback){if(!environmentLoader)return;worldTasks.push(environmentLoader.place(name,scene,spec,fallback).catch(err=>{environmentFailures++;console.error('Environment model failed:',name,err)}))}
 function building(x,z,w,d,h,color){
  const fallback=new THREE.Group();scene.add(fallback);const m=mat(color);
@@ -367,10 +398,10 @@ else if(state.stage===5&&dist(p,places.manager)<3){dialog(chapters[5],'Чья э
 else if(state.stage===6&&dist(p,places.host)<3){state.ending=state.rep>=5&&state.choice==='team'?'legend':'scandal';let title=state.ending==='legend'?'Легенда района':'Легенда с оговорками';let text=state.ending==='legend'?prologue.teamEnding:prologue.soloEnding;advance(7,0,30);dialog('КОНЕЦ ПРОЛОГА',title,text+(state.friendship>0?prologue.friendGood:state.friendship<0?prologue.friendBrag:prologue.friendLegacy)+prologue.endNote)}
 else if(dist(p,places.shop)<3&&state.stage!==1&&state.delivery!==2){if(state.delivery===1)dialog('ДОСТАВКА','Маршрут открыт','Садись в автомобиль и отвези коробку на остановку. Время начнётся при посадке.');else dialog('ПОБОЧНОЕ ДЕЛО','Срочная доставка','Продавец: «Отвези коробку на остановку за 45 секунд. Осторожно: внутри что-то очень хрупкое. Моя надежда на пунктуальность».',[['Взять заказ',()=>{state.delivery=1;save();toast('Заказ принят: садись в автомобиль')}],['Позже',()=>{}]])}
 else if(state.date===1&&dist(p,places.date)<3&&dist(p,places.vera)<3&&dist(places.vera,places.date)<1){state.date=2;state.rep+=1;save();sync();dialog('ВСТРЕЧА В ПАРКЕ','Кофе без громких слов','Маша: «Не обязательно быть легендой, чтобы быть приятным собеседником».\nШапель: «Отлично, значит моё резюме на три страницы было лишним».\n\nОни договариваются встретиться снова. +1 репутации.')}
-else if(dist(p,places.vera)<3){if(state.date===0)dialog('ЗНАКОМСТВО','Разговор с Машей','Маша — взрослая художница, которая готовит районный фестиваль. Она спрашивает, чем Шапель действительно интересуется.',[['Честно: пока ищу своё дело',()=>{state.date=1;state.rep+=1;save();sync();dialog('НОВОЕ ЗНАКОМСТВО','Приглашение','Маша: «За честность плюс. Я собираюсь в парк за кофе. Приходи, если хочешь поговорить». Место встречи отмечено синей точкой.') }],['Сказать, что я директор района',()=>{state.rep-=1;state.date=3;save();sync();dialog('РАЗГОВОР','Неловкая пауза','Маша: «Тогда, директор, начните с того, чтобы не назначать себя директором». Она уходит на встречу с друзьями.') }]]);else dialog('МАША','Продолжение',state.date===1?'«Иду к аллее. Встретимся там».':state.date===2?'«Привет! Сегодня без директора района?»':'«Здравствуйте, директор. У вас, наверное, много дел».')}
+else if(dist(p,places.vera)<3){if(state.date===0)dialog('ЗНАКОМСТВО','Разговор с Машей (Грязнулькой)','Маша — взрослая художница, которая готовит районный фестиваль. Она спрашивает, чем Шапель действительно интересуется.',[['Честно: пока ищу своё дело',()=>{state.date=1;state.rep+=1;save();sync();dialog('НОВОЕ ЗНАКОМСТВО','Приглашение','Маша: «За честность плюс. Я собираюсь в парк за кофе. Приходи, если хочешь поговорить». Место встречи отмечено синей точкой.') }],['Сказать, что я директор района',()=>{state.rep-=1;state.date=3;save();sync();dialog('РАЗГОВОР','Неловкая пауза','Маша: «Тогда, директор, начните с того, чтобы не назначать себя директором». Она уходит на встречу с друзьями.') }]]);else dialog('МАША','Продолжение',state.date===1?'«Иду к аллее. Встретимся там».':state.date===2?'«Привет! Сегодня без директора района?»':'«Здравствуйте, директор. У вас, наверное, много дел».')}
 else if(dist(p,places.kid)<3){if(state.side===0){state.side=1;save();dialog('ПОБОЧНОЕ ДЕЛО','Потерянная наклейка','Местный коллекционер просит найти его редкую наклейку. Говорит, ветер унёс её в сторону западной парковки. Ищи там, где заканчиваются дома.')}else if(state.side===2){state.side=3;state.inventory=state.inventory.filter(x=>x!=='Редкая наклейка');state.rep+=2;state.money+=15;save();sync();dialog('ДЕЛО ЗАКРЫТО','Коллекция спасена','«Спасибо! Это лимитированный выпуск. Таких всего десять тысяч». +2 репутации, +15 рублей.')}else dialog('ЖИТЕЛЬ','Коллекционер',state.side===1?'«Ищи на западной парковке, за домом!»':'«Моя коллекция в безопасности. Пока не подует ветер».')}
 else if(dist(p,places.secret)<3){if(state.side===1){state.side=2;state.inventory.push('Редкая наклейка');save();dialog('НАХОДКА','Редкая наклейка','На обороте написано: «Не является финансовой рекомендацией». Верни её коллекционеру.')}else if(!state.secret){state.secret=true;state.money+=10;save();sync();dialog('СЕКРЕТ','Сокровище парковки','Ты нашёл 10 рублей и записку: «Если ищете смысл жизни — он уехал на автобусе».')}else toast('Здесь больше ничего нет')}
-else if(dist(p,places.friend)<3){dialog('АРТЁМ ДЕРБАН','Стратег на связи',state.friendship>0?'«Мы команда. Я отвечаю за план, ты за последствия. Шучу. Почти».':state.friendship<0?'«Я всё ещё рядом для масштаба. Считай это моей ролью в операции».':'«У меня есть план. Теперь бы узнать, для чего».')}
+else if(dist(p,places.friend)<3){dialog('ДЕРБАН','Стратег на связи',state.friendship>0?'«Мы команда. Я отвечаю за план, ты за последствия. Шучу. Почти».':state.friendship<0?'«Я всё ещё рядом для масштаба. Считай это моей ролью в операции».':'«У меня есть план. Теперь бы узнать, для чего».')}
 else {let names=[['manager','Организатор','«Порядок — это хаос, который заполнил заявление».'],['shop','Продавец','«Акция дня: приходите завтра».'],['dj','Диджей','«Мой лучший трек пока не слышал никто. Даже я».'],['host','Ведущий','«Главное — уверенно произнести то, что не знаешь».']];let n=names.find(v=>dist(p,places[v[0]])<3);if(n)dialog('ЖИТЕЛЬ',n[1],n[2]);else toast('Подойди к человеку или отмеченному месту') }}
 function journal(){if(!state||paused)return;let side=['не начато — поговори с коллекционером в парке','найди наклейку у западной парковки','верни наклейку коллекционеру','выполнено'][state.side];dialog('ЖУРНАЛ',chapters[state.stage],goals[state.stage]+'\n\nПобочное дело: '+side+'\n\nРюкзак: '+(state.inventory.join(', ')||'пусто')+'\nЗнакомство: '+(['поговори с Машей у площадки','встреча в парке','встреча состоялась','разговор завершён'][state.date]||'не начато')+'\nДоставка: '+(['не начата — спроси продавца','отвези заказ на остановку','завершена'][state.delivery]||'не начата')+'\nРепутация: '+state.rep+' · Деньги: '+state.money+' ₽\n\n'+(canSave?'Прогресс сохраняется автоматически.':'Сохранение недоступно: браузер запретил локальное хранилище.'))}
 function jump(){if(!state||paused||inCar||hero.root.position.y>.01)return;jumpVelocity=6.8}

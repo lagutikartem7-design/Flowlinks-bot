@@ -9,9 +9,9 @@ const assert=require('node:assert/strict');
   await page.goto(process.env.SHAPEL_TEST_URL||'http://127.0.0.1:8090/',{waitUntil:'load'});
   await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});
   await page.locator('#start').click();let text=await page.locator('#modalText').textContent();
-  assert.match(text,/Дербан/);assert.match(text,/Артём/);
+  assert.match(text,/Дербан/);assert.doesNotMatch(text,/Артём/);
   await page.screenshot({path:'shapel-3d/qa/story-opening.png'});
-  await page.locator('#modalBtn').click();assert.match(await page.locator('#mission').textContent(),/Артём/);
+  await page.locator('#modalBtn').click();assert.match(await page.locator('#mission').textContent(),/Дербан/);
   assert.deepEqual(errors,[]);console.log('PASS rewritten opening on uninstrumented HTTP ES-module build; no browser errors');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -19,12 +19,12 @@ environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes
 # This project uses named ES-module exports/imports. The standalone legacy bundle
 # is assembled in dependency order; no runtime module fetches are needed offline.
 import re
-module_paths = ['src/world/road.js', 'src/world/streets.js', 'src/world/neighbourhood.js', 'src/npc/behavior.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/missions/prologue-text.js', 'src/main.js']
+module_paths = ['src/world/road.js', 'src/world/asphalt.js', 'src/world/streets.js', 'src/world/neighbourhood.js', 'src/npc/behavior.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/missions/prologue-text.js', 'src/main.js']
 parts = []
 for name in module_paths:
     text = (game / name).read_text(encoding='utf-8')
     text = re.sub(r'^import .*?;\s*$', '', text, flags=re.MULTILINE)
-    text = re.sub(r'^export (?=(?:const|function)\b)', '', text, flags=re.MULTILINE)
+    text = re.sub(r'^export (?=(?:const|function|async function)\b)', '', text, flags=re.MULTILINE)
     if re.search(r'^(?:import|export)\b', text, flags=re.MULTILINE):
         raise ValueError('Unsupported module syntax in ' + name)
     parts.append(text)
@@ -40,6 +40,8 @@ html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css 
 html = html.replace('<script src="vendor/engine.js"></script>', '<!-- Three.js MIT license:\n' + license_text + '\n--><script>' + engine + '</script>')
 html = html.replace('<script src="world-assets.js"></script>', '<script>window.SHAPEL_ENV_GLB=' + json.dumps(environment) + ';</script><script>' + world_js + '</script>')
 html = html.replace('<script src="audio.js"></script>', '<script>window.SHAPEL_SOUND={"ui-select":"data:audio/ogg;base64,' + sound + '"};</script><script>' + audio_js + '</script>')
+pbr = {name: 'data:image/' + ('jpeg' if ext == 'jpg' else 'png') + ';base64,' + b64encode((game / ('assets/pbr/asphalt-' + name + '.' + ext)).read_bytes()).decode('ascii') for name, ext in [('color','jpg'),('normal','png'),('roughness','png'),('ao','jpg')]}
+html = html.replace('<script type="module" src="src/main.js"></script>', '<script>window.SHAPEL_PBR=' + json.dumps(pbr) + ';</script><script type="module" src="src/main.js"></script>')
 html = html.replace('<script type="module" src="src/main.js"></script>', '<script>window.SHAPEL_CHARACTERS=' + json.dumps(characters) + ';window.SHAPEL_GLB="data:model/gltf-binary;base64,' + model + '";window.SHAPEL_CAR_GLB="data:model/gltf-binary;base64,' + car + '";</script><script>' + js + '</script>')
 assert 'src="vendor/' not in html and 'src="game.js"' not in html
 standalone = ROOT / 'shapel-3d-standalone.html'
@@ -50,10 +52,12 @@ with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) 
     for path in sorted(game.rglob('*')):
         if path.is_file() and path.suffix.lower() != '.webm':
             z.write(path, path.relative_to(ROOT))
+    for name in ('AGENTS.md','PROJECT_STATUS.md','TECHNICAL_AUDIT.md','CHANGELOG.md','TEST_REPORT.md','NEXT_SESSION.md'):
+        z.write(ROOT / name, name)
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
     z.write(ROOT / 'scripts/rig_shapel_experimental.py', 'scripts/rig_shapel_experimental.py')
     z.write(ROOT / 'scripts/optimize_shapel.py', 'scripts/optimize_shapel.py')
-    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs', 'browser_fragment_gameplay.cjs'):
+    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs', 'browser_fragment_gameplay.cjs', 'browser_asphalt_compare.cjs', 'browser_asphalt.cjs', 'browser_asphalt_gameplay.cjs', 'test_asphalt.cjs'):
         z.write(ROOT / 'tests' / name, 'tests/' + name)
 for filename in ('shapel-3d-html.zip', 'shapel-3d-source.zip'):
     with ZipFile(ROOT / filename) as z:

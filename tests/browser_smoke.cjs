@@ -16,7 +16,7 @@ const path = require('node:path');
       await page.goto(pathToFileURL(path.resolve('shapel-3d-standalone.html')).href);
       await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});
       assert.match(await page.locator('#modelStatus').innerText(),/автомобиль и окружение загружены/);
-      const environment = await page.evaluate(()=>window.SHAPEL_ENV_READY);assert.equal(environment.placements,40);assert.equal(environment.failures,0);
+      const environment = await page.evaluate(()=>window.SHAPEL_ENV_READY);assert.equal(environment.placements,41);assert.equal(environment.failures,0);
       assert.equal(await page.locator('#game canvas').count(),1);
       await page.locator('#start').click(); await page.locator('#modalBtn').click();
       await page.locator('#settingsBtn').click(); await page.locator('#choices button').nth(2).click();
