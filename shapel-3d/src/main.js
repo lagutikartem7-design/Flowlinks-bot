@@ -1,3 +1,5 @@
+import { createStreetDetails } from './world/streets.js';
+import { initNpcBehavior, updateNpcBehavior } from './npc/behavior.js';
 import { prologue } from './missions/prologue-text.js';
 import { createRoad } from './world/road.js';
 import { updateCamera } from './player/camera.js';
@@ -18,7 +20,7 @@ function cylinder(rt,rb,h,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE
 function surface(base,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);let n=seed;for(let i=0;i<400;i++){n=(n*1664525+1013904223)>>>0;let x=n%128;n=(n*1664525+1013904223)>>>0;let y=n%128;ctx.fillStyle=i%2?'rgba(0,0,0,.10)':'rgba(255,255,255,.08)';ctx.fillRect(x,y,i%9===0?3:1,i%7===0?2:1)}const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);return tex}
 M.ground.map=surface('#ffffff',42);M.road.map=surface('#ffffff',73);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-createRoad(box,M);
+createRoad(box,M);createStreetDetails(THREE,scene,M,box);
 const obstacles=[];
 const environmentLoader=window.WorldAssets?new window.WorldAssets(new GLTFLoader()):null;
 const worldTasks=[];let environmentFailures=0,buildingIndex=0,envReady=!environmentLoader;
@@ -34,6 +36,12 @@ function building(x,z,w,d,h,color){
 building(-24,-22,14,11,12,0xbda990);building(22,-23,16,11,11,0xccb09b);building(-25,22,15,10,10,0xb5b7a1);building(25,23,15,11,13,0xb8a9a0);building(0,-31,20,8,8,0xb88068);
 function tree(x,z){const fallback=new THREE.Group();scene.add(fallback);cylinder(.28,.4,3.5,M.brown,x,1.75,z,fallback);sphere(1.5,M.green,x,4.1,z,fallback);sphere(1.05,M.green,x-.8,3.7,z+.5,fallback);sphere(1.05,M.green,x+.8,3.9,z-.3,fallback);loadWorldModel('tree-oak',{x,z,width:3.5,height:5.4,depth:3.5},fallback)}
 [[-14,-13],[-18,9],[13,13],[18,-12],[-10,25],[10,27],[-31,2],[30,-4]].forEach(v=>tree(...v));
+// Small CC0 suburban props reinforce park/shop identities; cached loader shares
+// original geometries/materials. They are decorative and not collision bodies.
+for(const [x,z,w,h,d] of [[10,17,1.5,1.3,1], [14,17,1.5,1.3,1], [17,10,1.2,1.1,.85], [24,10,1.2,1.1,.85]])
+ loadWorldModel('suburban-planter',{x,z,width:w,height:h,depth:d},null);
+for(const [x,z,w,h] of [[-15,16,2.3,3.8], [15,19,2.3,3.8], [27,15,2,3.1], [-22,-12,2,3.1]])
+ loadWorldModel(h>3.5?'suburban-tree-large':'suburban-tree-small',{x,z,width:w,height:h,depth:w},null);
 window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
 
 function lamp(x,z){cylinder(.1,.16,5,M.dark,x,2.5,z);box(1,.18,.5,M.dark,x+.35,4.9,z);sphere(.2,mat(0xffe9a1,{emissive:0xffd35d,emissiveIntensity:1}),x+.5,4.7,z)}[[-8,-8],[8,-8],[-8,8],[8,8],[-18,2],[18,2]].forEach(v=>lamp(...v));
@@ -80,7 +88,7 @@ new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character.glb',gltf=>{
 
 // Compact neighbourhood with named residents, activity points and props.
 function npc(x,z,color){let a=character(color);a.root.position.set(x,0,z);scene.add(a.root);return a}
-const npcs={friend:npc(-5,9,0x536b88),manager:npc(-11,12,0xa97756),shop:npc(12,12,0x648b87),dj:npc(-13,-8,0xa66c81),host:npc(3,-18,0x657ca0),kid:npc(19,3,0xb18d4f),vera:npc(22,9,0x8b6b98)};for(const n of Object.values(npcs)){n.homeX=n.root.position.x;n.homeZ=n.root.position.z}
+const npcs={friend:npc(-5,9,0x536b88),manager:npc(-11,12,0xa97756),shop:npc(12,12,0x648b87),dj:npc(-13,-8,0xa66c81),host:npc(3,-18,0x657ca0),kid:npc(19,3,0xb18d4f),vera:npc(22,9,0x8b6b98)};for(const n of Object.values(npcs)){n.homeX=n.root.position.x;n.homeZ=n.root.position.z}initNpcBehavior(npcs);
 function sign(label,x,z,color=0x253b38){let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;let ctx=canvas.getContext('2d');ctx.fillStyle='#273e37';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e5f2be';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(label,256,82);let tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;let m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});let board=new THREE.Mesh(new THREE.PlaneGeometry(4,1),m);board.position.set(x,3,z);scene.add(board);box(.12,2.5,.12,M.dark,x-1.8,1.25,z);box(.12,2.5,.12,M.dark,x+1.8,1.25,z)}
 sign('МАГАЗИН',12,15);sign('ДОМ КУЛЬТУРЫ',3,-21);sign('ОСТАНОВКА',-13,-11);sign('ПАРК',19,6);
 // Repeated street details, intentionally kept low-poly for mobile.
@@ -134,7 +142,7 @@ function exitCar(){if(Math.abs(carSpeed)>1){toast('Сначала останов
 function drive(dt){let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0);let iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0);let throttle=cl(-iz,-1,1),steer=cl(ix,-1,1);carSpeed=cl(carSpeed+throttle*10*dt,-5,12);carSpeed*=Math.exp(-(Math.abs(throttle)>.1?.35:2.2)*dt);if(Math.abs(carSpeed)>.2)ride.group.rotation.y-=steer*1.5*dt*(carSpeed>0?1:-1)*Math.min(1,Math.abs(carSpeed)/3);let yaw=ride.group.rotation.y,x=ride.group.position.x+Math.sin(yaw)*carSpeed*dt,z=ride.group.position.z+Math.cos(yaw)*carSpeed*dt;let blocked=Math.abs(x)>31||Math.abs(z)>30;for(const [ox,oz] of [[0,0],[1.4,0],[-1.4,0],[0,1.8],[0,-1.8]]){let px=x+ox*Math.cos(yaw)+oz*Math.sin(yaw),pz=z-ox*Math.sin(yaw)+oz*Math.cos(yaw);if(isBlocked(px,pz))blocked=true}if(blocked){carSpeed=0}else{ride.group.position.x=x;ride.group.position.z=z}hero.root.position.set(ride.group.position.x,0,ride.group.position.z);
 if(state.delivery===1){if(deliveryTime<=0)deliveryTime=45;deliveryTime-=dt;if(dist(ride.group.position,places.dj)<4){state.delivery=2;state.money+=30;state.rep+=2;deliveryTime=0;save();sync();dialog('ДОСТАВКА ЗАВЕРШЕНА','Успели!','Диджей открывает коробку: внутри ещё одна коробка и записка «не трясти». +30 рублей и +2 репутации.')}else if(deliveryTime<=0){deliveryTime=0;state.delivery=0;save();toast('Время вышло. Заказ можно взять снова у продавца.')}}}
 function update(dt){if(!state||paused)return;elapsed+=dt;dashCooldown=Math.max(0,dashCooldown-dt);dashTime=Math.max(0,dashTime-dt);if(input.keys.q)cameraYaw+=dt*1.8;if(input.keys.r)cameraYaw-=dt*1.8;
-for(const n of Object.values(npcs)){let phase=elapsed*.45+n.homeX;n.root.position.x=n.homeX+Math.sin(phase)*.7;n.root.position.z=n.homeZ+Math.cos(phase)*.4;n.root.rotation.y=Math.atan2(Math.cos(phase),-Math.sin(phase));n.body.position.y=Math.abs(Math.sin(phase*8))*.025;n.l.rotation.x=Math.sin(phase*8)*.18;n.r.rotation.x=-n.l.rotation.x;n.la.rotation.x=-n.l.rotation.x;n.ra.rotation.x=n.l.rotation.x;}
+updateNpcBehavior(npcs,hero.root.position,ride.group.position,obstacles,dt);
 if(inCar){drive(dt);if(toastTimer>0&&(toastTimer-=dt)<=0)$('toast').classList.add('hidden');$('prompt').classList.remove('hidden');$('prompt').textContent=state.delivery===1?'ДОСТАВКА: '+Math.ceil(deliveryTime)+' С · ДЕЙСТВИЕ — ВЫХОД':'ДЕЙСТВИЕ — ВЫЙТИ ИЗ АВТО';return}
 if(jumpVelocity!==0||hero.root.position.y>0){jumpVelocity-=16*dt;hero.root.position.y+=jumpVelocity*dt;if(hero.root.position.y<=0){hero.root.position.y=0;jumpVelocity=0}}
 let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0),iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0),len=Math.hypot(ix,iz),moving=len>.12;

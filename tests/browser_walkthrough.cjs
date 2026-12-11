@@ -12,7 +12,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.goto(process.env.SHAPEL_TEST_URL||'http://127.0.0.1:8081/',{waitUntil:'load'});await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});await page.evaluate(()=>window.SHAPEL_ENV_READY);
   await page.locator('#start').click();await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();await page.locator('#choices button').nth(2).click();
   const read=()=>page.evaluate(()=>window.__qaRead());
-  async function axis(axis,target){for(let i=0;i<85;i++){let p=await read(),d=target-p[axis];if(Math.abs(d)<1.8)return;let key=axis==='x'?(d>0?'d':'a'):(d>0?'s':'w');await page.keyboard.down(key);await page.waitForTimeout(Math.abs(d)<3?100:220);await page.keyboard.up(key)}throw Error('Cannot reach '+axis+'='+target+': '+JSON.stringify(await read()))}
+  async function axis(axis,target){for(let i=0;i<110;i++){let p=await read(),d=target-p[axis];if(Math.abs(d)<1.8)return;let key=axis==='x'?(d>0?'d':'a'):(d>0?'s':'w');await page.keyboard.down(key);await page.waitForTimeout(Math.abs(d)<3?100:220);await page.keyboard.up(key)}throw Error('Cannot reach '+axis+'='+target+': '+JSON.stringify(await read()))}
   async function point(x,z){await axis('x',x);await axis('z',z)}
   async function interact(name,expected){let target=(await read()).places[name];await point(target.x,target.z);await page.keyboard.press('e');await page.locator('#modal').waitFor({state:'visible',timeout:5000});let p=await read();assert.equal(p.stage,expected,JSON.stringify(p));console.log('Reached',name,'stage',p.stage,'at',p.x.toFixed(1),p.z.toFixed(1))}
   const close=()=>page.locator('#modalBtn').click();

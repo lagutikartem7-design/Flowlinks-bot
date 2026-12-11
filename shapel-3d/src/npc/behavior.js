@@ -1,0 +1,50 @@
+// Temporary rigid-body NPC behaviour, NOT skeletal animation. Routes are deliberately
+// short and manually authored for the existing neighbourhood and mission targets.
+const profiles = {
+ friend:{speed:.48,wait:2.5,path:[[0,0],[.65,0],[.4,.4]]},
+ manager:{speed:.25,wait:3.5,path:[[0,0],[.25,0]]},
+ shop:{speed:.22,wait:4,path:[[0,0],[.3,0]]},
+ dj:{speed:.19,wait:3,path:[[0,0],[.2,0]]},
+ host:{speed:.4,wait:2.5,path:[[0,0],[.65,0],[.65,.5]]},
+ kid:{speed:.52,wait:2,path:[[0,0],[.6,0],[.6,.45]]},
+ vera:{speed:.32,wait:4,path:[[0,0],[.5,0],[.5,-.4]]}
+};
+export function initNpcBehavior(npcs) {
+ for (const [id, n] of Object.entries(npcs)) {
+  n.behavior={profile:profiles[id],index:1,wait:0,phase:0,state:'walking'};
+ }
+}
+export function updateNpcBehavior(npcs, player, car, obstacles, dt) {
+ for (const n of Object.values(npcs)) {
+  const b=n.behavior,p=b.profile,pos=n.root.position;
+  const dxPlayer=player.x-pos.x,dzPlayer=player.z-pos.z;
+  let move=false, dx=0,dz=0;
+  if (dxPlayer*dxPlayer+dzPlayer*dzPlayer<7.84) {
+   b.state='reacting';
+   const target=Math.atan2(dxPlayer,dzPlayer),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));
+   n.root.rotation.y+=delta*(1-Math.exp(-dt*5));
+  } else if (b.wait>0) {
+   b.wait=Math.max(0,b.wait-dt);b.state='waiting';
+  } else {
+   const point=p.path[b.index];dx=n.homeX+point[0]-pos.x;dz=n.homeZ+point[1]-pos.z;
+   const d=Math.hypot(dx,dz);
+   if (d<.025) {b.index=(b.index+1)%p.path.length;b.wait=p.wait;b.state='waiting';}
+   else {
+    const step=Math.min(d,p.speed*dt),x=pos.x+dx/d*step,z=pos.z+dz/d*step;
+    let blocked=obstacles.some(o=>Math.abs(x-o.x)<o.hw+.3&&Math.abs(z-o.z)<o.hd+.3)||Math.hypot(x-car.x,z-car.z)<2.4;
+    if(!blocked) for(const other of Object.values(npcs)) {if(other!==n&&Math.hypot(x-other.root.position.x,z-other.root.position.z)<.9){blocked=true;break}}
+    if(blocked){b.wait=1;b.state='waiting';}else{
+     pos.x=x;pos.z=z;move=true;b.state='walking';
+     const target=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));
+     n.root.rotation.y+=delta*(1-Math.exp(-dt*5));
+    }
+   }
+  }
+  b.phase+=dt*(move?8:1.5);const walk=move?Math.sin(b.phase)*.23:0;
+  const blend=1-Math.exp(-dt*9);
+  n.l.rotation.x+=(walk-n.l.rotation.x)*blend;n.r.rotation.x+=(-walk-n.r.rotation.x)*blend;
+  const gesture=b.state==='reacting'?.12:0;
+  n.la.rotation.x+=(-walk+gesture-n.la.rotation.x)*blend;n.ra.rotation.x+=(walk-n.ra.rotation.x)*blend;
+  n.body.position.y=move?Math.abs(Math.sin(b.phase))*.025:0;
+ }
+}
