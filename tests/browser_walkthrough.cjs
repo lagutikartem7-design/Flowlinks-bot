@@ -16,7 +16,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   async function point(x,z){await axis('x',x);await axis('z',z)}
   async function interact(name,expected){let target=(await read()).places[name];await point(target.x,target.z);await page.keyboard.press('e');await page.locator('#modal').waitFor({state:'visible',timeout:5000});let p=await read();assert.equal(p.stage,expected,JSON.stringify(p));console.log('Reached',name,'stage',p.stage,'at',p.x.toFixed(1),p.z.toFixed(1))}
   const close=()=>page.locator('#modalBtn').click();
-  await point(-8,12);await interact('manager',1);if(process.env.QA_SCREENSHOT_PATH)await page.screenshot({path:process.env.QA_SCREENSHOT_PATH});await close();
+  await interact('friend',0);await page.locator('#choices button').nth(0).click();if(process.env.QA_SCREENSHOT_PATH)await page.screenshot({path:process.env.QA_SCREENSHOT_PATH});await close();
   await interact('shop',2);await close();
   await point(-8,12);await point(-8,-8);await interact('dj',3);await close();
   await point(-13,-13);await interact('park',4);await close();

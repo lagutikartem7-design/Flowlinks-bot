@@ -11,7 +11,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  await page.goto(process.env.SHAPEL_TEST_URL||'http://127.0.0.1:8081/',{waitUntil:'load'});await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});await page.locator('#start').click();await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();await page.locator('#choices button').nth(2).click();
  async function go(name){await page.evaluate(n=>{const q=window.__qa,p=q.places[n];q.hero.root.position.set(p.x,0,p.z)},name);await page.locator('#action').click()}
  async function close(){await page.locator('#modalBtn').click()}
- for(const place of ['manager','shop','dj','park']){await go(place);await close()}
+ await go('friend');await page.locator('#choices button').nth(0).click();await close();assert.equal(await page.evaluate(()=>window.__qa.state.friendship),1);await page.reload();await page.waitForFunction(()=>!document.querySelector('#continue').disabled,null,{timeout:30000});await page.locator('#continue').click();assert.equal(await page.evaluate(()=>window.__qa.state.friendship),1,'friendship survives reload');
+ for(const place of ['shop','dj','park']){await go(place);await close()}
  assert.equal(await page.evaluate(()=>window.__qa.state.stage),4);await go('dj');await page.locator('#choices button').nth(0).click();await close();
  await go('manager');await page.locator('#choices button').nth(0).click();await close();await go('host');assert.equal(await page.evaluate(()=>window.__qa.state.ending),'legend');await close();
  await go('kid');await close();await go('secret');await close();await go('kid');await close();assert.equal(await page.evaluate(()=>window.__qa.state.side),3);
