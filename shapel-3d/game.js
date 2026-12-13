@@ -360,7 +360,16 @@ function applyMashaReferenceStudy(model){
  ]){
   const lock=new THREE.Mesh(geo,mat);lock.position.set(x,y,z);lock.scale.set(sx,sy,sz);lock.rotation.z=angle;hair.add(lock);
  }
- model.add(hair);model.updateMatrixWorld(true);head.attach(hair);model.updateMatrixWorld(true);
+ model.add(hair);model.updateMatrixWorld(true);head.attach(hair);
+ // A small mouth on the existing stylized face; anchored to the same head bone.
+ // This is static geometry, not lip-sync or a replacement for facial modelling.
+ const lipCurve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.039,1.566,.214),new THREE.Vector3(-.026,1.563,.219),
+  new THREE.Vector3(-.012,1.562,.221),new THREE.Vector3(.002,1.563,.219),
+  new THREE.Vector3(.015,1.566,.214)
+ ]);
+ const lips=new THREE.Mesh(new THREE.TubeGeometry(lipCurve,16,.0028,6,false),new THREE.MeshStandardMaterial({color:0x6e3632,roughness:.82}));
+ lips.name='MashaMouthStudy';model.add(lips);model.updateMatrixWorld(true);head.attach(lips);model.updateMatrixWorld(true);
 }
 function loadVisualCharacter(name,parent,hideFallback){
  if(!environmentLoader)return;
