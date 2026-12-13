@@ -197,7 +197,7 @@ function decodeSave(raw, clamp) {
     const value = JSON.parse(raw);
     if (!value || !Number.isInteger(value.stage) || value.stage < 0 || value.stage > 7 ||
         !Array.isArray(value.inventory) || !Number.isFinite(value.x) || !Number.isFinite(value.z)) return null;
-    return {...defaultState(), ...value, friendship: Number.isFinite(value.friendship) ? Math.max(-1, Math.min(1, value.friendship)) : 0, introChoice: ['support','brag'].includes(value.introChoice) ? value.introChoice : null, x: clamp(value.x, -33, 33), z: clamp(value.z, -32, 32)};
+    return {...defaultState(), ...value, friendship: Number.isFinite(value.friendship) ? Math.max(-1, Math.min(1, value.friendship)) : 0, introChoice: ['support','brag','listen','delegate'].includes(value.introChoice) ? value.introChoice : null, x: clamp(value.x, -33, 33), z: clamp(value.z, -32, 32)};
   } catch (_) { return null; }
 }
 
@@ -209,9 +209,15 @@ const targetIds=['friend','shop','dj','park','dj','manager','host',null];
 // Only the playable opening is implemented. Later chapters are design material.
 const prologue = {
   opening: 'Шапель решил, что пора найти ту самую — яркую, самостоятельную и с чувством юмора. План пока состоит из двух слов: «выйти из дома».\n\nВо дворе ждёт лучший друг Дербан. Подойди к нему и нажми «Действие».',
-  friend: 'Дербан: «Операция “Грязнулька” начинается с стратегии. Я, как эксперт по отношениям...»\nШапель: «Ты вчера полчаса мирился с кофемашиной».\nДербан: «И она согласилась меня выслушать».\n\nОрганизатору праздника срочно нужна колонка. Помочь вместе или потребовать эффектный выход?',
+  friend: 'Дербан: «Операция “Грязнулька” начинается с стратегии. Я, как эксперт по отношениям...»\nШапель: «Ты вчера полчаса мирился с кофемашиной».\nДербан: «И она согласилась меня выслушать».\n\nОрганизатору праздника срочно нужна колонка. Что ответить на план Дербана?',
   support: 'Шапель: «Сначала поможем, потом будем производить впечатление».\nДербан: «Вот это командная работа. Я уже назначил тебя ответственным».\n\nПродавец видел, куда увезли колонку. Дербан останется помогать с подготовкой.',
   brag: 'Шапель: «Я решу всё один. Ты можешь стоять рядом для масштаба».\nДербан: «Потрясающий план. Надеюсь, масштаб умеет чинить колонки».\n\nПродавец видел, куда увезли колонку. Дербан остаётся во дворе.',
+  listen: 'Шапель: «Сначала узнаем, что случилось, а потом уже будем рисовать стрелки на карте».\nДербан: «Ладно. Но стрелки я всё равно нарисую».\n\nПродавец знает, куда делась колонка. Дербан остаётся готовить площадку.',
+  delegate: 'Шапель: «Ты поговори с организатором, а я выясню про колонку. Встретимся у сцены».\nДербан: «Наконец-то управление операцией распределено по достоинству».\n\nДербан берёт подготовку на себя. Шапелю нужно найти продавца.',
+  shopListen: '\n\nПродавец: «Дербан просил передать: уточни у диджея про кабель, прежде чем включать».',
+  shopDelegate: '\n\nПродавец: «Дербан уже предупредил организатора. Хорошо, что хоть кто-то здесь распределяет работу».',
+  friendListen: '\n\nДербан: «Ты выяснил детали до начала операции. Оказывается, так тоже бывает».',
+  friendDelegate: '\n\nДербан: «Пока ты искал колонку, я договорился с организатором. Не ожидал, что план без меня сработает».',
   shop: 'Продавец: «Колонку катили к остановке. Человек сказал, что это для парка. Я поверил: у него была очень убедительная тележка».\n\nШапель: «Первый свидетель найден. Даже без удостоверения».',
   dj: 'Диджей: «Я отвёз колонку к парку для проверки. Потом меня отвлекли, и я ушёл. Дербан тут ни при чём — я сам всё испортил».\n\nШапель: «Подозреваемый найден и тут же отпущен. Эффективно». Проверь парк.',
   found: 'Колонка обнаружена у деревьев. На ней записка: «Проверка звука для праздника. Не включать, пока не проверен кабель».\n\nШапель забирает её и возвращается к диджею.',
@@ -421,8 +427,10 @@ if(inCar){exitCar();return}
 if(canEnterCar(p)){enterCar();return}
 if(state.stage===0&&dist(p,places.friend)<3){dialog(chapters[0],'План двух экспертов',prologue.friend,[
 ['Помочь вместе',()=>{state.introChoice='support';state.friendship=1;advance(1);dialog('ОПЕРАЦИЯ НАЧАЛАСЬ','Командный план',prologue.support)}],
-['Произвести впечатление',()=>{state.introChoice='brag';state.friendship=-1;advance(1);dialog('ОПЕРАЦИЯ НАЧАЛАСЬ','Личный бренд',prologue.brag)}]])}
-else if(state.stage===1&&dist(p,places.shop)<3){advance(2,1);dialog(chapters[1],'Свидетель с чеком',prologue.shop)}
+['Произвести впечатление',()=>{state.introChoice='brag';state.friendship=-1;advance(1);dialog('ОПЕРАЦИЯ НАЧАЛАСЬ','Личный бренд',prologue.brag)}],
+['Сначала выяснить детали',()=>{state.introChoice='listen';state.friendship=0;advance(1);dialog('ОПЕРАЦИЯ НАЧАЛАСЬ','Без лишнего шума',prologue.listen)}],
+['Разделить обязанности',()=>{state.introChoice='delegate';state.friendship=1;advance(1);dialog('ОПЕРАЦИЯ НАЧАЛАСЬ','План на двоих',prologue.delegate)}]])}
+else if(state.stage===1&&dist(p,places.shop)<3){advance(2,1);dialog(chapters[1],'Свидетель с чеком',prologue.shop+(state.introChoice==='listen'?prologue.shopListen:state.introChoice==='delegate'?prologue.shopDelegate:''))}
 else if(state.stage===2&&dist(p,places.dj)<3){advance(3,1);dialog(chapters[2],'Диджей без звука',prologue.dj)}
 else if(state.stage===3&&dist(p,places.park)<3){state.inventory.push('Колонка');advance(4,2);dialog(chapters[3],'Важная находка',prologue.found)}
 else if(state.stage===4&&dist(p,places.dj)<3){dialog(chapters[4],'Проверка звука',prologue.check,[
@@ -431,7 +439,7 @@ else if(state.stage===4&&dist(p,places.dj)<3){dialog(chapters[4],'Проверк
 else if(state.stage===5&&dist(p,places.manager)<3){dialog(chapters[5],'Чья это заслуга?',prologue.choice,[
 ['Поделиться заслугой с диджеем',()=>{state.choice='team';advance(6,3);dialog('РЕШЕНИЕ','Командная работа',prologue.team) }],
 ['Заявить, что всё сделал сам',()=>{state.choice='solo';advance(6,-1,20);dialog('РЕШЕНИЕ','Персональный бренд',prologue.solo) }]])}
-else if(state.stage===6&&dist(p,places.host)<3){state.ending=state.rep>=5&&state.choice==='team'?'legend':'scandal';let title=state.ending==='legend'?'Легенда района':'Легенда с оговорками';let text=state.ending==='legend'?prologue.teamEnding:prologue.soloEnding;advance(7,0,30);dialog('КОНЕЦ ПРОЛОГА',title,text+(state.friendship>0?prologue.friendGood:state.friendship<0?prologue.friendBrag:prologue.friendLegacy)+prologue.endNote)}
+else if(state.stage===6&&dist(p,places.host)<3){state.ending=state.rep>=5&&state.choice==='team'?'legend':'scandal';let title=state.ending==='legend'?'Легенда района':'Легенда с оговорками';let text=state.choice==='team'?prologue.teamEnding:prologue.soloEnding;advance(7,0,30);dialog('КОНЕЦ ПРОЛОГА',title,text+(state.introChoice==='listen'?prologue.friendListen:state.introChoice==='delegate'?prologue.friendDelegate:state.friendship>0?prologue.friendGood:state.friendship<0?prologue.friendBrag:prologue.friendLegacy)+prologue.endNote)}
 else if(dist(p,places.shop)<3&&state.stage!==1&&state.delivery!==2){if(state.delivery===1)dialog('ДОСТАВКА','Маршрут открыт','Садись в автомобиль и отвези коробку на остановку. Время начнётся при посадке.');else dialog('ПОБОЧНОЕ ДЕЛО','Срочная доставка','Продавец: «Отвези коробку на остановку за 45 секунд. Осторожно: внутри что-то очень хрупкое. Моя надежда на пунктуальность».',[['Взять заказ',()=>{state.delivery=1;save();toast('Заказ принят: садись в автомобиль')}],['Позже',()=>{}]])}
 else if(state.date===1&&dist(p,places.date)<3&&dist(p,places.vera)<3&&dist(places.vera,places.date)<1){state.date=2;state.rep+=1;save();sync();dialog('ВСТРЕЧА В ПАРКЕ','Кофе без громких слов','Маша: «Не обязательно быть легендой, чтобы быть приятным собеседником».\nШапель: «Отлично, значит моё резюме на три страницы было лишним».\n\nОни договариваются встретиться снова. +1 репутации.')}
 else if(dist(p,places.vera)<3){if(state.date===0)dialog('ЗНАКОМСТВО','Разговор с Машей (Грязнулькой)','Маша — взрослая художница, которая готовит районный фестиваль. Она спрашивает, чем Шапель действительно интересуется.',[['Честно: пока ищу своё дело',()=>{state.date=1;state.rep+=1;save();sync();dialog('НОВОЕ ЗНАКОМСТВО','Приглашение','Маша: «За честность плюс. Я собираюсь в парк за кофе. Приходи, если хочешь поговорить». Место встречи отмечено синей точкой.') }],['Сказать, что я директор района',()=>{state.rep-=1;state.date=3;save();sync();dialog('РАЗГОВОР','Неловкая пауза','Маша: «Тогда, директор, начните с того, чтобы не назначать себя директором». Она уходит на встречу с друзьями.') }]]);else dialog('МАША','Продолжение',state.date===1?'«Иду к аллее. Встретимся там».':state.date===2?'«Привет! Сегодня без директора района?»':'«Здравствуйте, директор. У вас, наверное, много дел».')}

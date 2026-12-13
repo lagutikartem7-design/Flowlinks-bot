@@ -6,6 +6,6 @@ export function decodeSave(raw, clamp) {
     const value = JSON.parse(raw);
     if (!value || !Number.isInteger(value.stage) || value.stage < 0 || value.stage > 7 ||
         !Array.isArray(value.inventory) || !Number.isFinite(value.x) || !Number.isFinite(value.z)) return null;
-    return {...defaultState(), ...value, friendship: Number.isFinite(value.friendship) ? Math.max(-1, Math.min(1, value.friendship)) : 0, introChoice: ['support','brag'].includes(value.introChoice) ? value.introChoice : null, x: clamp(value.x, -33, 33), z: clamp(value.z, -32, 32)};
+    return {...defaultState(), ...value, friendship: Number.isFinite(value.friendship) ? Math.max(-1, Math.min(1, value.friendship)) : 0, introChoice: ['support','brag','listen','delegate'].includes(value.introChoice) ? value.introChoice : null, x: clamp(value.x, -33, 33), z: clamp(value.z, -32, 32)};
   } catch (_) { return null; }
 }
