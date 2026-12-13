@@ -55,6 +55,10 @@ with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) 
     for name in ('AGENTS.md','PROJECT_STATUS.md','TECHNICAL_AUDIT.md','CHANGELOG.md','TEST_REPORT.md','NEXT_SESSION.md'):
         z.write(ROOT / name, name)
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
+    z.write(ROOT / 'scripts/audit_shapel_assets.py', 'scripts/audit_shapel_assets.py')
+    z.write(ROOT / 'tests/test_shapel_inventory.py', 'tests/test_shapel_inventory.py')
+    for name in ('shapel-operation-gryaznulka-MVP.zip', 'shapel-operation-gryaznulka.zip'):
+        z.write(ROOT / name, name)
     z.write(ROOT / 'scripts/rig_shapel_experimental.py', 'scripts/rig_shapel_experimental.py')
     z.write(ROOT / 'scripts/optimize_shapel.py', 'scripts/optimize_shapel.py')
     for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs', 'browser_masha_reference.cjs', 'browser_story_choices.cjs', 'browser_fragment_gameplay.cjs', 'browser_asphalt_compare.cjs', 'browser_asphalt.cjs', 'browser_asphalt_gameplay.cjs', 'test_asphalt.cjs'):

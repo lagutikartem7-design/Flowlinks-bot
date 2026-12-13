@@ -1,0 +1,122 @@
+{
+  "models": [
+    {
+      "path": "shapel-3d/assets/shapel_character.glb",
+      "bytes": 267132,
+      "sha256": "6ccdfcc14e877c8135d2fdbae690322788e4c5a43d5698dab89ee4cf478bbb3f",
+      "meshes": 116,
+      "skins": 0,
+      "animations": []
+    },
+    {
+      "path": "shapel-3d/assets/shapel_character_skinned.glb",
+      "bytes": 684740,
+      "sha256": "0423de2c6a3e9d54917d2206ec03488715773db95a67b4d3edd99915747aefa4",
+      "meshes": 116,
+      "skins": 1,
+      "animations": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "path": "shapel-3d/assets/shapel_character_optimized.glb",
+      "bytes": 1610640,
+      "sha256": "b5f3af7b2f68aafa09191e55f15c1646625d12898998c695740fb0723a2fa779",
+      "meshes": 16,
+      "skins": 1,
+      "animations": [
+        "Idle",
+        "Walk"
+      ]
+    },
+    {
+      "path": "shapel-3d/assets/characters/masha.glb",
+      "bytes": 1668252,
+      "sha256": "bc2d84fba249ebaa0629cb9d133ad37234196e4b8004aa205a6397abed04e05c",
+      "meshes": 4,
+      "skins": 1,
+      "animations": [
+        "Death",
+        "Gun_Shoot",
+        "HitRecieve",
+        "HitRecieve_2",
+        "Idle",
+        "Idle_Gun",
+        "Idle_Gun_Pointing",
+        "Idle_Gun_Shoot",
+        "Idle_Neutral",
+        "Idle_Sword",
+        "Interact",
+        "Kick_Left",
+        "Kick_Right",
+        "Punch_Left",
+        "Punch_Right",
+        "Roll",
+        "Run",
+        "Run_Back",
+        "Run_Left",
+        "Run_Right",
+        "Run_Shoot",
+        "Sword_Slash",
+        "Walk",
+        "Wave"
+      ]
+    },
+    {
+      "path": "shapel-3d/assets/characters/artem.glb",
+      "bytes": 1646632,
+      "sha256": "f5b722199f7628b24550989af4230f65d5230727df9c326fd2b3e360effe5249",
+      "meshes": 4,
+      "skins": 1,
+      "animations": [
+        "Death",
+        "Gun_Shoot",
+        "HitRecieve",
+        "HitRecieve_2",
+        "Idle",
+        "Idle_Gun",
+        "Idle_Gun_Pointing",
+        "Idle_Gun_Shoot",
+        "Idle_Neutral",
+        "Idle_Sword",
+        "Interact",
+        "Kick_Left",
+        "Kick_Right",
+        "Punch_Left",
+        "Punch_Right",
+        "Roll",
+        "Run",
+        "Run_Back",
+        "Run_Left",
+        "Run_Right",
+        "Run_Shoot",
+        "Sword_Slash",
+        "Walk",
+        "Wave"
+      ]
+    },
+    {
+      "path": "shapel-3d/assets/kenney/sedan.glb",
+      "bytes": 184504,
+      "sha256": "f21b5f04b2f6139ab2a7ccb7a4e6381b19cd38c7943ef7a00d0e0f708e4f5af3",
+      "meshes": 5,
+      "skins": 0,
+      "animations": []
+    }
+  ],
+  "archives": [
+    {
+      "path": "shapel-operation-gryaznulka-MVP.zip",
+      "bytes": 15771,
+      "sha256": "fcf655ae9e8ff95cde61c8065cdfef354e3be9465f36b8f5203f513e84bc2d40",
+      "files": 8
+    },
+    {
+      "path": "shapel-operation-gryaznulka.zip",
+      "bytes": 9187,
+      "sha256": "e85359b883c915b776821fb3283d0227d3ca9139c32d12b9137b8e5ea5ee74be",
+      "files": 8
+    }
+  ]
+}
