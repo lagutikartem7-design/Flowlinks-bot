@@ -1,3 +1,6 @@
+import { isVehicleBlocked, findNearestSafeVehiclePosition } from './vehicle/collision.js';
+import { createVehicleState, stepVehicle } from './vehicle/physics.js';
+import { createSuspensionState, stepSuspension } from './vehicle/suspension.js';
 import { createStreetDetails } from './world/streets.js';
 import { createNeighbourhood } from './world/neighbourhood.js';
 import { initNpcBehavior, updateNpcBehavior } from './npc/behavior.js';
@@ -50,9 +53,21 @@ for(const [x,z,w,h] of [[-15,16,2.3,3.8], [15,19,2.3,3.8], [27,15,2,3.1], [-22,-
 function lamp(x,z){const fallback=new THREE.Group();scene.add(fallback);cylinder(.1,.16,5,M.dark,x,2.5,z,fallback);box(1,.18,.5,M.dark,x+.35,4.9,z,fallback);sphere(.2,mat(0xffe9a1,{emissive:0xffd35d,emissiveIntensity:1}),x+.5,4.7,z,fallback);loadWorldModel('kay-streetlight',{x,z,width:1.2,height:5,depth:.8},fallback)}[[-8,-8],[8,-8],[-8,8],[8,8],[-18,2],[18,2]].forEach(v=>lamp(...v));
 function car(x,z,color,movable=false){const group=new THREE.Group();scene.add(group);group.position.set(x,0,z);const fallback=new THREE.Group();group.add(fallback);box(1.7,.8,3.4,mat(color),0,.75,0,fallback);box(1.5,.7,1.8,M.glass,0,1.45,-.2,fallback);for(const a of [-.82,.82])for(const b of [-1.05,1.05]){const w=cylinder(.34,.34,.2,M.black,a,.35,b,fallback);w.rotation.z=Math.PI/2}if(!movable)obstacles.push({x,z,hw:1.1,hd:2,height:2});return {group,fallback}}
 const ride=car(-13,5,0xc96d58,true);car(16,-5,0x7a9fac);
+let carWheels=[],carBody=null,suspensionState=createSuspensionState();
 let carReady=false,characterReady=false;
 function readyState(){if(!characterReady||!carReady||!envReady)return;$('start').disabled=false;$('start').innerHTML='НОВАЯ ИГРА <span>↗</span>';$('continue').disabled=false;$('modelStatus').textContent=environmentFailures?'Часть окружения не загрузилась: используется упрощённый вид':'Персонаж, автомобиль и окружение загружены'}
-new GLTFLoader().load(window.SHAPEL_CAR_GLB || 'assets/kenney/sedan.glb',gltf=>{gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});gltf.scene.scale.setScalar(1.18);ride.group.add(gltf.scene);ride.fallback.visible=false;carReady=true;readyState()},undefined,err=>{$('modelStatus').textContent='Не удалось загрузить модель автомобиля. Откройте HTML из ZIP в браузере.';console.error('Car GLB load error:',err)});
+new GLTFLoader().load(window.SHAPEL_CAR_GLB || 'assets/kenney/sedan.glb',gltf=>{gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});gltf.scene.scale.setScalar(1.18);ride.group.add(gltf.scene);
+  carWheels=[];
+  gltf.scene.traverse(o=>{
+    if(!o.isObject3D)return;
+    const name=(o.name||'').toLowerCase();
+    if(name==='body')carBody={object:o,baseY:o.position.y,baseRotX:o.rotation.x,baseRotZ:o.rotation.z};
+    if(name.includes('wheel')){
+      const front=name.includes('front'),left=name.includes('left');
+      carWheels.push({object:o,name,baseX:o.rotation.x,baseY:o.rotation.y,baseZ:o.rotation.z,basePositionY:o.position.y,front,index:(front?0:2)+(left?0:1)});
+    }
+  });
+  ride.fallback.visible=false;carReady=true;readyState()},undefined,err=>{$('modelStatus').textContent='Не удалось загрузить модель автомобиля. Откройте HTML из ZIP в браузере.';console.error('Car GLB load error:',err)});
 
 function character(coat,isHero=false){const root=new THREE.Group();const body=new THREE.Group();root.add(body);box(1,1.25,.65,mat(coat),0,1.55,0,body);sphere(.47,M.skin,0,2.55,0,body);if(isHero){
 const hair=mat(0xb5a087), hairShade=mat(0x8f806f);
@@ -68,7 +83,7 @@ const hero=character(0x39463b,true);scene.add(hero.root);hero.root.position.set(
 // pivot the existing limb parts as rigid groups; this is not skinned animation.
 hero.body.visible=false;
 let modelReady=false,modelParts=null,heroModel=null,heroMixer=null,heroAction=null,heroClips=null;
-new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character_optimized.glb',gltf=>{
+new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character_optimized_normals.glb',gltf=>{
  const model=gltf.scene;model.updateMatrixWorld(true);
  // Real GLB skin and authored test clips. The original unrigged file remains
  // supported as a compatibility fallback, with its original rigid pivots.
@@ -176,14 +191,15 @@ for(const [x,z] of [[-15,18],[11,18],[23,16],[17,20]])loadWorldModel('kay-bush',
 window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
 const places={friend:npcs.friend.root.position,manager:npcs.manager.root.position,shop:npcs.shop.root.position,dj:npcs.dj.root.position,host:npcs.host.root.position,kid:npcs.kid.root.position,vera:npcs.vera.root.position,date:new THREE.Vector3(22,0,-9),park:new THREE.Vector3(15,0,-13),secret:new THREE.Vector3(-29,0,4),poster:new THREE.Vector3(-5,0,-20)};
 const marker=new THREE.Mesh(new THREE.TorusGeometry(1.3,.08,8,32),new THREE.MeshBasicMaterial({color:0xe3ff69}));marker.rotation.x=Math.PI/2;marker.position.y=.2;scene.add(marker);
-let state,paused=false,dialogOpen=false,elapsed=0,toastTimer=0,dashCooldown=0,dashTime=0,speed=0,walkCycle=0,jumpVelocity=0,cameraYaw=0,inCar=false,carSpeed=0,deliveryTime=0,quality='high';const input={x:0,z:0,keys:{}}, clock=new THREE.Clock();const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+let state,paused=false,dialogOpen=false,elapsed=0,toastTimer=0,dashCooldown=0,dashTime=0,speed=0,walkCycle=0,jumpVelocity=0,cameraYaw=0,inCar=false,carSpeed=0,deliveryTime=0,quality='high';
+let vehicleState=createVehicleState();const input={x:0,z:0,keys:{},brakeTouch:false,handbrakeTouch:false}, clock=new THREE.Clock();const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SAVE='shapel-legend-save-v1';let canSave=true;function save(){try{state.x=hero.root.position.x;state.z=hero.root.position.z;state.carX=ride.group.position.x;state.carZ=ride.group.position.z;state.carYaw=ride.group.rotation.y;state.driving=inCar;state.mashaX=npcs.vera.root.position.x;state.mashaZ=npcs.vera.root.position.z;localStorage.setItem(SAVE,JSON.stringify(state))}catch(e){if(canSave)toast('Сохранение недоступно в этом браузере');canSave=false}}
 function load(){try{return decodeSave(localStorage.getItem(SAVE),cl)}catch(e){return null}}
 function sync(){let t=targetIds[state.stage];marker.visible=!!t;if(t){marker.position.x=places[t].x;marker.position.z=places[t].z}$('cells').textContent=state.rep;$('points').textContent=state.money;$('mission').textContent=goals[state.stage];$('missionHint').textContent=hints[state.stage]}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');toastTimer=3}
 function closeDialog(){dialogOpen=false;paused=false;$('modal').classList.add('hidden');$('choices').replaceChildren();$('modalBtn').classList.remove('hidden');clock.getDelta()}
-function dialog(label,title,text,choices){dialogOpen=true;paused=true;input.keys={};input.x=input.z=0;$('stick').style.transform='translate(0,0)';$('modalIcon').textContent='✦';$('modalLabel').textContent=label;$('modalTitle').textContent=title;$('modalText').textContent=text;$('modal').classList.remove('hidden');$('choices').replaceChildren();$('modalBtn').classList.toggle('hidden',!!choices);$('modalBtn').onclick=closeDialog;if(choices)for(let c of choices){let b=document.createElement('button');b.textContent=c[0];b.onclick=()=>{if(audio)audio.play();closeDialog();c[1]()};$('choices').appendChild(b)}}
-function begin(data){if(!modelReady||!carReady||!envReady)return;state=data;const resident=npcs.vera;resident.homeX=22;resident.homeZ=state.date===2?-9:9;resident.root.position.set(Number.isFinite(data.mashaX)?cl(data.mashaX,20,24):22,0,Number.isFinite(data.mashaZ)?cl(data.mashaZ,-9,10):(state.date===2?-9:9));resident.behavior.index=1;resident.behavior.wait=0;jumpVelocity=0;carSpeed=0;deliveryTime=0;hero.root.rotation.y=Math.PI;ride.group.position.set(Number.isFinite(data.carX)?cl(data.carX,-31,31):-13,0,Number.isFinite(data.carZ)?cl(data.carZ,-31,31):5);ride.group.rotation.y=Number.isFinite(data.carYaw)?data.carYaw:0;inCar=data.driving===true;hero.root.visible=!inCar;hero.root.position.set(inCar?ride.group.position.x:data.x,0,inCar?ride.group.position.z:data.z);paused=false;$('menu').classList.add('hidden');$('ui').classList.remove('hidden');sync();if(state.stage===0)dialog('ПРОЛОГ','Утро больших планов',prologue.opening);clock.getDelta()}
+function dialog(label,title,text,choices){dialogOpen=true;paused=true;input.keys={};input.x=input.z=0;input.brakeTouch=false;input.handbrakeTouch=false;$('stick').style.transform='translate(0,0)';$('modalIcon').textContent='✦';$('modalLabel').textContent=label;$('modalTitle').textContent=title;$('modalText').textContent=text;$('modal').classList.remove('hidden');$('choices').replaceChildren();$('modalBtn').classList.toggle('hidden',!!choices);$('modalBtn').onclick=closeDialog;if(choices)for(let c of choices){let b=document.createElement('button');b.textContent=c[0];b.onclick=()=>{if(audio)audio.play();closeDialog();c[1]()};$('choices').appendChild(b)}}
+function begin(data){if(!modelReady||!carReady||!envReady)return;state=data;const resident=npcs.vera;resident.homeX=22;resident.homeZ=state.date===2?-9:9;resident.root.position.set(Number.isFinite(data.mashaX)?cl(data.mashaX,20,24):22,0,Number.isFinite(data.mashaZ)?cl(data.mashaZ,-9,10):(state.date===2?-9:9));resident.behavior.index=1;resident.behavior.wait=0;jumpVelocity=0;carSpeed=0;vehicleState=createVehicleState({yaw:Number.isFinite(data.carYaw)?data.carYaw:0});suspensionState=createSuspensionState();deliveryTime=0;hero.root.rotation.y=Math.PI;ride.group.position.set(Number.isFinite(data.carX)?cl(data.carX,-31,31):-13,0,Number.isFinite(data.carZ)?cl(data.carZ,-31,31):5);ride.group.rotation.y=Number.isFinite(data.carYaw)?data.carYaw:0;const safeCar=findNearestSafeVehiclePosition(ride.group.position.x,ride.group.position.z,ride.group.rotation.y,obstacles);if(safeCar&&safeCar.moved){ride.group.position.x=safeCar.x;ride.group.position.z=safeCar.z;toast('Позиция автомобиля скорректирована: старое сохранение пересекало препятствие')}else if(!safeCar)toast('Нет безопасного места рядом с сохранённым автомобилем');inCar=data.driving===true;setCarControls(inCar);hero.root.visible=!inCar;hero.root.position.set(inCar?ride.group.position.x:data.x,0,inCar?ride.group.position.z:data.z);paused=false;$('menu').classList.add('hidden');$('ui').classList.remove('hidden');sync();if(state.stage===0)dialog('ПРОЛОГ','Утро больших планов',prologue.opening);clock.getDelta()}
 function advance(n,rep=0,money=0){if(audio)audio.play();state.stage=n;state.rep+=rep;state.money+=money;sync();save()}
 function isBlocked(x,z){return obstacles.some(o=>Math.abs(x-o.x)<o.hw&&Math.abs(z-o.z)<o.hd)||(!inCar&&Math.hypot(x-ride.group.position.x,z-ride.group.position.z)<1.7)}
 function canEnterCar(p){return dist(p,ride.group.position)<3.7&&!Object.values(places).some(v=>dist(p,v)<3)}
@@ -215,10 +231,59 @@ else {let names=[['manager','Организатор','«Порядок — эт�
 function journal(){if(!state||paused)return;let side=['не начато — поговори с коллекционером в парке','найди наклейку у западной парковки','верни наклейку коллекционеру','выполнено'][state.side];dialog('ЖУРНАЛ',chapters[state.stage],goals[state.stage]+'\n\nПобочное дело: '+side+'\n\nРюкзак: '+(state.inventory.join(', ')||'пусто')+'\nЗнакомство: '+(['поговори с Машей у площадки','встреча в парке','встреча состоялась','разговор завершён'][state.date]||'не начато')+'\nДоставка: '+(['не начата — спроси продавца','отвези заказ на остановку','завершена'][state.delivery]||'не начата')+'\nРепутация: '+state.rep+' · Деньги: '+state.money+' ₽\n\n'+(canSave?'Прогресс сохраняется автоматически.':'Сохранение недоступно: браузер запретил локальное хранилище.'))}
 function jump(){if(!state||paused||inCar||hero.root.position.y>.01)return;jumpVelocity=6.8}
 function dash(){if(!state||paused||inCar)return;if(dashCooldown>0){toast('Рывок ещё перезаряжается');return}dashCooldown=2;dashTime=.48;toast('Рывок!')}
-function enterCar(){inCar=true;carSpeed=0;hero.root.visible=false;hero.root.position.set(ride.group.position.x,0,ride.group.position.z);if(state.delivery===1)deliveryTime=45;save();toast('В машине: стик или WASD — газ и поворот; действие — выйти')}
-function exitCar(){if(Math.abs(carSpeed)>1){toast('Сначала остановись');return}let p=ride.group.position;let candidates=[[3,0],[-3,0],[0,3],[0,-3]];let dest=candidates.map(([x,z])=>({x:p.x+x,z:p.z+z})).find(q=>Math.abs(q.x)<=33&&Math.abs(q.z)<=32&&!isBlocked(q.x,q.z));if(!dest){toast('Здесь нет места для выхода');return}inCar=false;deliveryTime=0;hero.root.visible=true;hero.root.position.set(dest.x,0,dest.z);save();toast('Вы вышли из машины')}
-function drive(dt){let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0);let iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0);let throttle=cl(-iz,-1,1),steer=cl(ix,-1,1);carSpeed=cl(carSpeed+throttle*10*dt,-5,12);carSpeed*=Math.exp(-(Math.abs(throttle)>.1?.35:2.2)*dt);if(Math.abs(carSpeed)>.2)ride.group.rotation.y-=steer*1.5*dt*(carSpeed>0?1:-1)*Math.min(1,Math.abs(carSpeed)/3);let yaw=ride.group.rotation.y,x=ride.group.position.x+Math.sin(yaw)*carSpeed*dt,z=ride.group.position.z+Math.cos(yaw)*carSpeed*dt;let blocked=Math.abs(x)>31||Math.abs(z)>30;for(const [ox,oz] of [[0,0],[1.4,0],[-1.4,0],[0,1.8],[0,-1.8]]){let px=x+ox*Math.cos(yaw)+oz*Math.sin(yaw),pz=z-ox*Math.sin(yaw)+oz*Math.cos(yaw);if(isBlocked(px,pz))blocked=true}if(blocked){carSpeed=0}else{ride.group.position.x=x;ride.group.position.z=z}hero.root.position.set(ride.group.position.x,0,ride.group.position.z);
-if(state.delivery===1){if(deliveryTime<=0)deliveryTime=45;deliveryTime-=dt;if(dist(ride.group.position,places.dj)<4){state.delivery=2;state.money+=30;state.rep+=2;deliveryTime=0;save();sync();dialog('ДОСТАВКА ЗАВЕРШЕНА','Успели!','Диджей открывает коробку: внутри ещё одна коробка и записка «не трясти». +30 рублей и +2 репутации.')}else if(deliveryTime<=0){deliveryTime=0;state.delivery=0;save();toast('Время вышло. Заказ можно взять снова у продавца.')}}}
+function setCarControls(driving){
+ input.brakeTouch=false;input.handbrakeTouch=false;
+ $('jump').innerHTML=driving?'■<small>ТОРМОЗ</small>':'↑<small>ПРЫЖОК</small>';
+ $('dash').innerHTML=driving?'◆<small>РУЧНИК</small>':'➤<small>РЫВОК</small>';
+ $('jump').setAttribute('aria-label',driving?'Тормоз':'Прыжок');
+ $('dash').setAttribute('aria-label',driving?'Ручник':'Рывок');
+}
+function enterCar(){inCar=true;setCarControls(true);carSpeed=0;vehicleState=createVehicleState({yaw:ride.group.rotation.y});suspensionState=createSuspensionState();hero.root.visible=false;hero.root.position.set(ride.group.position.x,0,ride.group.position.z);if(state.delivery===1)deliveryTime=45;save();toast('В машине: стик или WASD — газ и поворот; действие — выйти')}
+function exitCar(){if(Math.abs(carSpeed)>0.8){toast('Сначала остановись');return}let p=ride.group.position;let candidates=[[3,0],[-3,0],[0,3],[0,-3]];let dest=candidates.map(([x,z])=>({x:p.x+x,z:p.z+z})).find(q=>Math.abs(q.x)<=33&&Math.abs(q.z)<=32&&!isBlocked(q.x,q.z));if(!dest){toast('Здесь нет места для выхода');return}inCar=false;setCarControls(false);deliveryTime=0;hero.root.visible=true;hero.root.position.set(dest.x,0,dest.z);save();toast('Вы вышли из машины')}
+function drive(dt){
+ let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0);
+ let iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0);
+ const controls={
+  throttle:cl(-iz,-1,1),
+  brake:(input.keys[' ']||input.brakeTouch)?1:0,
+  steer:cl(ix,-1,1),
+  handbrake:(input.keys.Shift||input.handbrakeTouch)?1:0
+ };
+ const surface=(Math.abs(ride.group.position.z)<=7||Math.abs(ride.group.position.x)<=7)?'dry':'low';
+ const result=stepVehicle(vehicleState,controls,dt,surface);
+ const nextX=ride.group.position.x+result.dx,nextZ=ride.group.position.z+result.dz;
+ const yaw=ride.group.rotation.y+result.yawDelta;
+ // SAT collision: oriented sedan footprint against the district's static AABBs.
+ const blocked=isVehicleBlocked(nextX,nextZ,yaw,obstacles,{x:31,z:30},{width:.98,length:1.72});
+ if(blocked){
+  vehicleState=createVehicleState({...vehicleState,speed:0,lateralSpeed:0,yawRate:0,lastLongitudinalAccel:0});
+ }else{
+  vehicleState=result.state;
+  ride.group.position.x=nextX;ride.group.position.z=nextZ;
+  ride.group.rotation.y=yaw;
+ }
+ carSpeed=vehicleState.speed;
+ hero.root.position.set(ride.group.position.x,0,ride.group.position.z);
+ // Visual-only spring response: this does not simulate wheel-ground contact.
+ suspensionState=stepSuspension(suspensionState,dt,vehicleState.lastLongitudinalAccel,vehicleState.speed*vehicleState.yawRate);
+ if(carBody){carBody.object.position.y=carBody.baseY-suspensionState.bodyHeave/1.18;carBody.object.rotation.x=carBody.baseRotX+suspensionState.bodyPitch;carBody.object.rotation.z=carBody.baseRotZ+suspensionState.bodyRoll}
+ for(const wheel of carWheels){
+  wheel.object.rotation.x=wheel.baseX+vehicleState.wheelRoll;
+  wheel.object.rotation.y=wheel.baseY+(wheel.front?vehicleState.steerAngle:0);
+  wheel.object.position.y=wheel.basePositionY+suspensionState.compression[wheel.index]/1.18;
+ }
+ if(state.delivery===1){
+  if(deliveryTime<=0)deliveryTime=45;
+  deliveryTime-=dt;
+  if(dist(ride.group.position,places.dj)<4){
+   state.delivery=2;state.money+=30;state.rep+=2;deliveryTime=0;save();sync();
+   dialog('ДОСТАВКА ЗАВЕРШЕНА','Успели!','Диджей открывает коробку: внутри ещё одна коробка и записка «не трясти». +30 рублей и +2 репутации.')
+  }else if(deliveryTime<=0){
+   deliveryTime=0;state.delivery=0;save();toast('Время вышло. Заказ можно взять снова у продавца.')
+  }
+ }
+}
+
 function update(dt){if(!state||paused)return;elapsed+=dt;dashCooldown=Math.max(0,dashCooldown-dt);dashTime=Math.max(0,dashTime-dt);if(input.keys.q)cameraYaw+=dt*1.8;if(input.keys.r)cameraYaw-=dt*1.8;
 // An authored short route through the existing park, never a position jump.
 const resident=npcs.vera, rp=resident.root.position;
@@ -230,7 +295,7 @@ if(travelling){
  if(blocked){resident.behavior.state='waiting'}else{rp.x=nx;rp.z=nz;resident.behavior.state='walking';const angle=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(angle-resident.root.rotation.y),Math.cos(angle-resident.root.rotation.y));resident.root.rotation.y+=delta*(1-Math.exp(-dt*6));}
  if(Math.hypot(rp.x-22,rp.z+9)<=.15){resident.homeX=22;resident.homeZ=-9;resident.behavior.index=1;resident.behavior.wait=0}
 }
-if(inCar){drive(dt);if(toastTimer>0&&(toastTimer-=dt)<=0)$('toast').classList.add('hidden');$('prompt').classList.remove('hidden');$('prompt').textContent=state.delivery===1?'ДОСТАВКА: '+Math.ceil(deliveryTime)+' С · ДЕЙСТВИЕ — ВЫХОД':'ДЕЙСТВИЕ — ВЫЙТИ ИЗ АВТО';return}
+if(inCar){drive(dt);if(toastTimer>0&&(toastTimer-=dt)<=0)$('toast').classList.add('hidden');$('prompt').classList.remove('hidden');$('prompt').textContent='СКОРОСТЬ '+Math.round(Math.abs(carSpeed)*3.6)+' КМ/Ч · '+(state.delivery===1?'ДОСТАВКА: '+Math.ceil(deliveryTime)+' С · ':'')+(typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches?'ТОРМОЗ / РУЧНИК — УДЕРЖИВАЙ · ДЕЙСТВИЕ — ВЫХОД':'ПРОБЕЛ — ТОРМОЗ · SHIFT — РУЧНИК · E — ВЫХОД');return}
 if(jumpVelocity!==0||hero.root.position.y>0){jumpVelocity-=16*dt;hero.root.position.y+=jumpVelocity*dt;if(hero.root.position.y<=0){hero.root.position.y=0;jumpVelocity=0}}
 let ix=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0),iz=input.z+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0),len=Math.hypot(ix,iz),moving=len>.12;
 let dx=0,dz=0;if(moving){ix/=len;iz/=len;dx=ix*Math.cos(cameraYaw)+iz*Math.sin(cameraYaw);dz=-ix*Math.sin(cameraYaw)+iz*Math.cos(cameraYaw)}else if(dashTime>0){dx=Math.sin(hero.root.rotation.y);dz=Math.cos(hero.root.rotation.y);moving=true}
@@ -245,8 +310,14 @@ function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta
 $('start').onclick=()=>{begin(defaultState());save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}
 function setQuality(q){quality=q;renderer.shadowMap.enabled=q!=='low';renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight);sun.shadow.needsUpdate=true;toast('Качество: '+({high:'высокое',medium:'среднее',low:'низкое'}[q]))};
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight)});addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();let k=e.key.length===1?e.key.toLowerCase():e.key;input.keys[k]=true;if(!e.repeat&&k==='e')talk();if(!e.repeat&&k===' ')jump();if(!e.repeat&&k==='Shift')dash();if(!e.repeat&&k==='j')journal();if(!e.repeat&&k==='Escape'&&state&&!dialogOpen)$('pauseBtn').onclick()});addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;input.keys[k]=false});addEventListener('blur',()=>{input.keys={};input.x=input.z=0;if(state)save()});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight)});addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();let k=e.key.length===1?e.key.toLowerCase():e.key;input.keys[k]=true;if(!e.repeat&&k==='e')talk();if(!e.repeat&&k===' ')jump();if(!e.repeat&&k==='Shift')dash();if(!e.repeat&&k==='j')journal();if(!e.repeat&&k==='Escape'&&state&&!dialogOpen)$('pauseBtn').onclick()});addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;input.keys[k]=false});addEventListener('blur',()=>{input.keys={};input.x=input.z=0;input.brakeTouch=false;input.handbrakeTouch=false;if(state)save()});
 setInterval(()=>{if(state&&!paused)save()},10000);
+// In a car the existing mobile buttons become hold-to-brake controls.
+for(const [id,field] of [['jump','brakeTouch'],['dash','handbrakeTouch']]){
+ const button=$(id);
+ button.addEventListener('pointerdown',e=>{if(!inCar||paused)return;input[field]=true;button.setPointerCapture(e.pointerId)});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>{input[field]=false});
+}
 // Dragging the rendered scene rotates the third-person camera. UI and joystick have their own targets.
 let lookPointer=null,lastLookX=0;renderer.domElement.addEventListener('pointerdown',e=>{if(!state||paused)return;lookPointer=e.pointerId;lastLookX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;cameraYaw-=(e.clientX-lastLookX)*.008;lastLookX=e.clientX;$('cameraTip').classList.add('fade')});for(const event of ['pointerup','pointercancel','lostpointercapture'])renderer.domElement.addEventListener(event,()=>{lookPointer=null});
 const pad=$('joystick'),stick=$('stick');function move(e){let r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,max=r.width*.32,d=Math.hypot(x,y),f=d>max?max/d:1;input.x=x*f/max;input.z=y*f/max;stick.style.transform=`translate(${x*f}px,${y*f}px)`}pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);move(e)});pad.addEventListener('pointermove',e=>{if(pad.hasPointerCapture(e.pointerId))move(e)});function end(){input.x=input.z=0;stick.style.transform='translate(0,0)'}['pointerup','pointercancel','lostpointercapture'].forEach(e=>pad.addEventListener(e,end));

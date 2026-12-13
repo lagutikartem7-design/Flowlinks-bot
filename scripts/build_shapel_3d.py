@@ -19,7 +19,7 @@ environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes
 # This project uses named ES-module exports/imports. The standalone legacy bundle
 # is assembled in dependency order; no runtime module fetches are needed offline.
 import re
-module_paths = ['src/world/road.js', 'src/world/asphalt.js', 'src/world/streets.js', 'src/world/neighbourhood.js', 'src/npc/behavior.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/missions/prologue-text.js', 'src/main.js']
+module_paths = ['src/vehicle/physics.js', 'src/vehicle/collision.js', 'src/vehicle/suspension.js', 'src/world/road.js', 'src/world/asphalt.js', 'src/world/streets.js', 'src/world/neighbourhood.js', 'src/npc/behavior.js', 'src/player/camera.js', 'src/save/state.js', 'src/missions/story-data.js', 'src/missions/prologue-text.js', 'src/main.js']
 parts = []
 for name in module_paths:
     text = (game / name).read_text(encoding='utf-8')
@@ -33,7 +33,7 @@ js = '\n'.join(parts)
 (game / 'game.js').write_text(js, encoding='utf-8')  # generated compatibility/test bundle
 
 license_text = (game / 'vendor/THREE-LICENSE.txt').read_text(encoding='utf-8')
-model = b64encode((game / 'assets/shapel_character_optimized.glb').read_bytes()).decode('ascii')
+model = b64encode((game / 'assets/shapel_character_optimized_normals.glb').read_bytes()).decode('ascii')
 car = b64encode((game / 'assets/kenney/sedan.glb').read_bytes()).decode('ascii')
 assert '</script' not in engine.lower() and '</script' not in js.lower() and '</script' not in world_js.lower() and '</script' not in audio_js.lower()
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>')
@@ -56,12 +56,13 @@ with ZipFile(ROOT / 'shapel-3d-source.zip', 'w', ZIP_DEFLATED, compresslevel=9) 
         z.write(ROOT / name, name)
     z.write(ROOT / 'scripts/build_shapel_3d.py', 'scripts/build_shapel_3d.py')
     z.write(ROOT / 'scripts/audit_shapel_assets.py', 'scripts/audit_shapel_assets.py')
+    z.write(ROOT / 'scripts/audit_character_assets.py', 'scripts/audit_character_assets.py')
     z.write(ROOT / 'tests/test_shapel_inventory.py', 'tests/test_shapel_inventory.py')
     for name in ('shapel-operation-gryaznulka-MVP.zip', 'shapel-operation-gryaznulka.zip'):
         z.write(ROOT / name, name)
     z.write(ROOT / 'scripts/rig_shapel_experimental.py', 'scripts/rig_shapel_experimental.py')
     z.write(ROOT / 'scripts/optimize_shapel.py', 'scripts/optimize_shapel.py')
-    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs', 'browser_masha_reference.cjs', 'browser_cast.cjs', 'browser_cast_fallback.cjs', 'browser_story_choices.cjs', 'browser_fragment_gameplay.cjs', 'browser_asphalt_compare.cjs', 'browser_asphalt.cjs', 'browser_asphalt_gameplay.cjs', 'test_asphalt.cjs'):
+    for name in ('test_shapel_legend.cjs', 'test_shapel_glb.cjs', 'browser_smoke.cjs', 'browser_story.cjs', 'browser_walkthrough.cjs', 'browser_comparison.cjs', 'browser_visual_compare.cjs', 'browser_visual_metrics.cjs', 'browser_new_story.cjs', 'test_npc_behavior.mjs', 'test_camera.mjs', 'test_skinned_hero.cjs', 'test_optimized_hero.cjs', 'browser_character_evidence.cjs', 'browser_hero_clip.cjs', 'browser_quality_clip.cjs', 'browser_masha.cjs', 'browser_masha_reference.cjs', 'browser_cast.cjs', 'browser_cast_fallback.cjs', 'browser_story_choices.cjs', 'browser_fragment_gameplay.cjs', 'browser_asphalt_compare.cjs', 'browser_asphalt.cjs', 'browser_asphalt_gameplay.cjs', 'test_asphalt.cjs', 'test_vehicle_physics.mjs', 'test_vehicle_collision.mjs', 'test_vehicle_suspension.mjs', 'test_vehicle_asset.cjs', 'test_character_normals.cjs', 'test_nightshift_normals_unchanged.cjs', 'browser_nightshift_normals.cjs', 'browser_vehicle_nightshift.cjs', 'browser_vehicle_save_recovery.cjs'):
         z.write(ROOT / 'tests' / name, 'tests/' + name)
 for filename in ('shapel-3d-html.zip', 'shapel-3d-source.zip'):
     with ZipFile(ROOT / filename) as z:

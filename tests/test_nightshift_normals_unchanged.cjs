@@ -1,0 +1,9 @@
+// Compare pre-existing optimized hero and the supplied normals-only derivative.
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');global.window=global;vm.runInThisContext(fs.readFileSync('shapel-3d/vendor/engine.js','utf8'));
+const load=p=>new Promise((resolve,reject)=>{const b=fs.readFileSync(p);new GLTFLoader().parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',resolve,reject)});
+(async()=>{const [before,after]=await Promise.all([load('shapel-3d/assets/shapel_character_optimized.glb'),load('shapel-3d/assets/shapel_character_optimized_normals.glb')]);
+ const mesh=g=>{let m=[];g.scene.traverse(o=>{if(o.isSkinnedMesh)m.push(o)});return m};const a=mesh(before),b=mesh(after);assert.equal(a.length,16);assert.equal(b.length,16);
+ for(let i=0;i<a.length;i++){assert.equal(a[i].material.name,b[i].material.name);for(const name of ['position','skinIndex','skinWeight'])assert.deepEqual(Array.from(a[i].geometry.getAttribute(name).array),Array.from(b[i].geometry.getAttribute(name).array),name);assert.deepEqual(Array.from(a[i].geometry.index.array),Array.from(b[i].geometry.index.array));assert(b[i].geometry.getAttribute('normal'));}
+ assert.deepEqual(before.animations.map(a=>a.name),after.animations.map(a=>a.name));for(const name of ['Idle','Walk']){let clips=[before,after].map(g=>g.animations.find(a=>a.name===name));assert(clips.every(Boolean));for(let j=0;j<clips[0].tracks.length;j++){assert.equal(clips[0].tracks[j].name,clips[1].tracks[j].name);assert.deepEqual(Array.from(clips[0].tracks[j].times),Array.from(clips[1].tracks[j].times));assert.deepEqual(Array.from(clips[0].tracks[j].values),Array.from(clips[1].tracks[j].values));}}
+ console.log('PASS optimized hero: position, weights, joints, indices, material names, Idle/Walk tracks unchanged; normals added (not artistic QA)');
+})().catch(e=>{console.error(e);process.exitCode=1});
