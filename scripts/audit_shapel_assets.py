@@ -13,6 +13,11 @@ MODELS = [
     'shapel-3d/assets/shapel_character_optimized.glb',
     'shapel-3d/assets/characters/masha.glb',
     'shapel-3d/assets/characters/artem.glb',
+    'shapel-3d/assets/characters/manager.glb',
+    'shapel-3d/assets/characters/shop.glb',
+    'shapel-3d/assets/characters/dj.glb',
+    'shapel-3d/assets/characters/host.glb',
+    'shapel-3d/assets/characters/collector.glb',
     'shapel-3d/assets/kenney/sedan.glb',
 ]
 ARCHIVES = ['shapel-operation-gryaznulka-MVP.zip', 'shapel-operation-gryaznulka.zip']

@@ -21,6 +21,14 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(model['animations'], [])
         self.assertEqual(len(model['sha256']), 64)
 
+    def test_supporting_cast_has_animation(self):
+        for name in ('manager', 'shop', 'dj', 'host', 'collector'):
+            with self.subTest(name=name):
+                model = audit.inspect_glb(f'shapel-3d/assets/characters/{name}.glb')
+                self.assertEqual(model['skins'], 1)
+                self.assertIn('Idle', model['animations'])
+                self.assertIn('Walk', model['animations'])
+
     def test_actual_archives(self):
         for path in audit.ARCHIVES:
             self.assertEqual(audit.inspect_archive(path)['files'], 8)

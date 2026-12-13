@@ -339,8 +339,8 @@ new GLTFLoader().load(window.SHAPEL_GLB || 'assets/shapel_character_optimized.gl
 // Compact neighbourhood with named residents, activity points and props.
 function npc(x,z,color){let a=character(color);a.root.position.set(x,0,z);scene.add(a.root);return a}
 const npcs={friend:npc(-5,9,0x536b88),manager:npc(-11,12,0xa97756),shop:npc(12,12,0x648b87),dj:npc(-13,-8,0xa66c81),host:npc(3,-18,0x657ca0),kid:npc(19,3,0xb18d4f),vera:npc(22,9,0x8b6b98)};for(const n of Object.values(npcs)){n.homeX=n.root.position.x;n.homeZ=n.root.position.z}initNpcBehavior(npcs);
-// Two independently rigged Quaternius models. Each is loaded once and is not
-// cloned: SkeletonUtils would be required to duplicate a skinned instance.
+// Individually loaded CC0 stock characters; these are temporary, not authored likenesses.
+// Independent loads avoid unsafe cloning of skinned hierarchies.
 const characterActors=[];
 // A reversible, deliberately approximate study on the CC0 stock mesh. The photo
 // shows dark hair and dark clothes; it does not provide a complete 3D likeness.
@@ -377,7 +377,8 @@ function applyMashaReferenceStudy(model){
  const lips=new THREE.Mesh(new THREE.TubeGeometry(lipCurve,16,.0028,6,false),new THREE.MeshStandardMaterial({color:0x6e3632,roughness:.82}));
  lips.name='MashaMouthStudy';model.add(lips);model.updateMatrixWorld(true);head.attach(lips);model.updateMatrixWorld(true);
 }
-function loadVisualCharacter(name,parent,hideFallback){
+function loadVisualCharacter(name,npcActor){
+ const parent=npcActor.root,hideFallback=npcActor.body;
  if(!environmentLoader)return;
  worldTasks.push(new Promise((resolve,reject)=>{
   const url=(window.SHAPEL_CHARACTERS||{})[name]||'assets/characters/'+name+'.glb';
@@ -389,13 +390,14 @@ function loadVisualCharacter(name,parent,hideFallback){
    const scale=2.7/size.y;model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});parent.add(model);if(hideFallback)hideFallback.visible=false;
    const mixer=new THREE.AnimationMixer(model),clips={};for(const c of g.animations)clips[c.name]=mixer.clipAction(c);
-   const action=clips.Idle||clips.Idle_Neutral;if(action)action.play();characterActors.push({name,mixer,clips,action});resolve();
+   const action=clips.Idle||clips.Idle_Neutral;if(action)action.play();characterActors.push({name,npcActor,mixer,clips,action});resolve();
   },undefined,reject);
  }).catch(err=>{environmentFailures++;console.error('Character failed:',name,err)}));
 }
-loadVisualCharacter('artem',npcs.friend.root,npcs.friend.body);
+loadVisualCharacter('artem',npcs.friend);
+for(const [asset,id] of [['manager','manager'],['shop','shop'],['dj','dj'],['host','host'],['collector','kid']])loadVisualCharacter(asset,npcs[id]);
 // Reuse the existing acquaintance's gameplay root and save field; no duplicate NPC.
-const mashaRoot=npcs.vera.root;loadVisualCharacter('masha',mashaRoot,npcs.vera.body);
+const mashaRoot=npcs.vera.root;loadVisualCharacter('masha',npcs.vera);
 
 
 function sign(label,x,z,color=0x253b38){let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;let ctx=canvas.getContext('2d');ctx.fillStyle='#273e37';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e5f2be';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(label,256,82);let tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;let m=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide});let board=new THREE.Mesh(new THREE.PlaneGeometry(4,1),m);board.position.set(x,3,z);scene.add(board);box(.12,2.5,.12,M.dark,x-1.8,1.25,z);box(.12,2.5,.12,M.dark,x+1.8,1.25,z)}
@@ -476,7 +478,7 @@ marker.scale.setScalar(1+Math.sin(elapsed*4)*.1);if(toastTimer>0&&(toastTimer-=d
 
 function drawMap(){let c=$('minimap').getContext('2d');c.clearRect(0,0,150,150);c.strokeStyle='#ffffff33';c.lineWidth=16;c.beginPath();c.moveTo(0,75);c.lineTo(150,75);c.moveTo(75,0);c.lineTo(75,150);c.stroke();function dot(v,color,r){c.fillStyle=color;c.beginPath();c.arc(75+v.x*2,75+v.z*2,r,0,7);c.fill()}if(targetIds[state.stage])dot(places[targetIds[state.stage]],'#dbff65',6);if(state.side<3)dot(places.kid,'#8dd2ef',4);if(state.delivery===1)dot(places.dj,'#ff9e6d',5);if(state.date===1)dot(places.date,'#8dd2ef',5);dot(ride.group.position,'#ffa26b',3);dot(hero.root.position,'#fff',5)}
 function cameraUpdate(dt){updateCamera({THREE,camera,hero,obstacles,cameraYaw,dt,width:innerWidth,height:innerHeight})}
-function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);update(dt);if(heroMixer&&state&&!paused){let desired=(speed>.5&&!inCar?heroClips.Walk:heroClips.Idle)||heroAction;if(desired&&desired!==heroAction){desired.reset().play();if(heroAction)heroAction.crossFadeTo(desired,.22,false);heroAction=desired}heroMixer.update(dt)}if(state&&!paused){for(const actor of characterActors){let desired=(((actor.name==='artem'&&npcs.friend.behavior.state==='walking')||(actor.name==='masha'&&npcs.vera.behavior.state==='walking'))?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}actor.mixer.update(dt)}}cameraUpdate(dt);renderer.render(scene,camera);if(state)drawMap()}animate();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);update(dt);if(heroMixer&&state&&!paused){let desired=(speed>.5&&!inCar?heroClips.Walk:heroClips.Idle)||heroAction;if(desired&&desired!==heroAction){desired.reset().play();if(heroAction)heroAction.crossFadeTo(desired,.22,false);heroAction=desired}heroMixer.update(dt)}if(state&&!paused){for(const actor of characterActors){let desired=((actor.npcActor.behavior.state==='walking')?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}actor.mixer.update(dt)}}cameraUpdate(dt);renderer.render(scene,camera);if(state)drawMap()}animate();
 $('start').onclick=()=>{begin(defaultState());save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}
 function setQuality(q){quality=q;renderer.shadowMap.enabled=q!=='low';renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight);sun.shadow.needsUpdate=true;toast('Качество: '+({high:'высокое',medium:'среднее',low:'низкое'}[q]))};
