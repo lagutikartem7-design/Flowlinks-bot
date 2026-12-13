@@ -105,12 +105,39 @@ const npcs={friend:npc(-5,9,0x536b88),manager:npc(-11,12,0xa97756),shop:npc(12,1
 // Two independently rigged Quaternius models. Each is loaded once and is not
 // cloned: SkeletonUtils would be required to duplicate a skinned instance.
 const characterActors=[];
+// A reversible, deliberately approximate study on the CC0 stock mesh. The photo
+// shows dark hair and dark clothes; it does not provide a complete 3D likeness.
+function applyMashaReferenceStudy(model){
+ const palette={White:0x1d1e21,Orange:0x252529,Hair_Blond:0x171416,Hair_Brown:0x171416};
+ model.traverse(o=>{
+  if(!o.isMesh)return;
+  const recolor=material=>{
+   if(!material||!(material.name in palette))return material;
+   const copy=material.clone();copy.color.setHex(palette[material.name]);copy.roughness=.84;return copy;
+  };
+  o.material=Array.isArray(o.material)?o.material.map(recolor):recolor(o.material);
+ });
+ const head=model.getObjectByName('Head');
+ if(!head||!head.isBone)return;
+ // Place the additional hair in the original model's bind-space, then preserve
+ // its world transform as it becomes a child of the animated head bone.
+ const hair=new THREE.Group();hair.name='MashaReferenceHairStudy';
+ const mat=new THREE.MeshStandardMaterial({color:0x171416,roughness:.88});
+ const geo=new THREE.SphereGeometry(1,12,10);
+ for(const [x,y,z,sx,sy,sz,angle] of [
+  [0,1.48,-.055,.115,.30,.07,0],[-.085,1.46,-.028,.043,.29,.055,-.07],[.085,1.46,-.028,.043,.29,.055,.07]
+ ]){
+  const lock=new THREE.Mesh(geo,mat);lock.position.set(x,y,z);lock.scale.set(sx,sy,sz);lock.rotation.z=angle;hair.add(lock);
+ }
+ model.add(hair);model.updateMatrixWorld(true);head.attach(hair);model.updateMatrixWorld(true);
+}
 function loadVisualCharacter(name,parent,hideFallback){
  if(!environmentLoader)return;
  worldTasks.push(new Promise((resolve,reject)=>{
   const url=(window.SHAPEL_CHARACTERS||{})[name]||'assets/characters/'+name+'.glb';
   new GLTFLoader().load(url,g=>{
    const model=g.scene;model.updateMatrixWorld(true);
+   if(name==='masha')applyMashaReferenceStudy(model);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
    if(!Number.isFinite(size.y)||size.y<=0){reject(new Error('Invalid character bounds: '+name));return}
    const scale=2.7/size.y;model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
