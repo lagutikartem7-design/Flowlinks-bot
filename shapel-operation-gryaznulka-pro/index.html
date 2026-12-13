@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="ШАПЕЛЬ: Операция Грязнулька — приключение в городе Грязнулька.">
+  <title>ШАПЕЛЬ: Операция Грязнулька</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Игровой мир"></canvas>
+    <div id="screen-menu" class="screen">
+      <div class="menu-panel">
+        <div class="eyebrow">НЕБОЛЬШОЕ ГОРОДСКОЕ ПРИКЛЮЧЕНИЕ</div>
+        <h1>ША́ПЕЛЬ<span>ОПЕРАЦИЯ<br>ГРЯЗНУЛЬКА</span></h1>
+        <p class="lead">Обычный день. Необычные поручения. И город, в котором все друг друга знают.</p>
+        <button id="start-button" class="primary">НАЧАТЬ ИГРУ</button>
+        <button id="continue-button" class="secondary">ПРОДОЛЖИТЬ</button>
+        <div class="menu-foot">ПЕРВАЯ ИГРАБЕЛЬНАЯ ВЕРСИЯ · 0.2.0</div>
+      </div>
+    </div>
+    <div id="hud" class="hidden">
+      <header class="topbar">
+        <div class="brand">ША́ПЕЛЬ <small>ГРЯЗНУЛЬКА</small></div>
+        <div class="top-actions">
+          <button id="map-button" class="icon-button" aria-label="Карта">⌖</button>
+          <button id="phone-button" class="icon-button" aria-label="Телефон">▣</button>
+          <button id="pause-button" class="icon-button" aria-label="Пауза">Ⅱ</button>
+        </div>
+      </header>
+      <section class="mission-card">
+        <div class="mission-kicker">ТЕКУЩЕЕ ЗАДАНИЕ <span id="mission-index">01 / 04</span></div>
+        <div id="mission-title" class="mission-title">Найти Дёрбана</div>
+        <div id="mission-desc" class="mission-desc">Он ждёт на центральной площади.</div>
+        <div class="mission-progress"><i id="mission-progress"></i></div>
+      </section>
+      <div id="nearby" class="nearby hidden">НАЖМИТЕ E, ЧТОБЫ ПОГОВОРИТЬ</div>
+      <div id="toast" class="toast hidden"></div>
+      <div id="dialogue" class="dialogue hidden">
+        <div class="dialogue-head"><span id="speaker">ДЁРБАН</span><span class="dialogue-tag">РАЗГОВОР</span></div>
+        <p id="dialogue-text"></p>
+        <div id="dialogue-choices" class="choices"></div>
+      </div>
+      <div id="phone-panel" class="side-panel hidden">
+        <div class="panel-head"><b>ТЕЛЕФОН ШАПЕЛЯ</b><button data-close="phone-panel">×</button></div>
+        <div class="message"><b>ДЁРБАН</b><p>Центральная площадь. Не опаздывай, у меня план.</p><time>сегодня</time></div>
+        <div class="message"><b>ТИМОХА</b><p>В парке поставили новые лавочки. Зайди, когда будет время.</p><time>сегодня</time></div>
+        <div class="message"><b>МАША</b><p>Если будете рядом с «Оскаром», заходите. Кофе ещё есть.</p><time>сегодня</time></div>
+        <div class="phone-footer"><span>СОХРАНЕНИЕ АВТОМАТИЧЕСКОЕ</span><button id="save-button" class="small-button">СОХРАНИТЬ</button></div>
+      </div>
+      <div id="map-panel" class="side-panel map-panel hidden">
+        <div class="panel-head"><b>КАРТА ГОРОДА</b><button data-close="map-panel">×</button></div>
+        <canvas id="mini-map" width="520" height="420"></canvas>
+        <p class="map-note">Золотая метка показывает текущую цель.</p>
+      </div>
+      <div id="pause-panel" class="modal hidden">
+        <div class="modal-card">
+          <div class="eyebrow">ПЕРЕДЫШКА</div><h2>ПАУЗА</h2>
+          <button id="resume-button" class="primary">ПРОДОЛЖИТЬ</button>
+          <button id="restart-button" class="secondary">НАЧАТЬ ЗАНОВО</button>
+          <button id="menu-button" class="text-button">В ГЛАВНОЕ МЕНЮ</button>
+        </div>
+      </div>
+      <div id="complete-panel" class="modal hidden">
+        <div class="modal-card">
+          <div class="eyebrow">ГЛАВА ЗАВЕРШЕНА</div><h2>ХОРОШАЯ РАБОТА.</h2>
+          <p>Пролог операции «Грязнулька» завершён. Город ещё приготовил для Шапеля несколько сюрпризов.</p>
+          <button id="complete-close" class="primary">ВЕРНУТЬСЯ В ГОРОД</button>
+        </div>
+      </div>
+      <div class="mobile-controls">
+        <div id="joystick" class="joystick"><div id="stick-knob" class="stick-knob"></div></div>
+        <div class="right-controls"><button id="sprint-button" class="round-control sprint">БЕГ</button><button id="interact-button" class="round-control interact">E</button></div>
+      </div>
+      <div class="desktop-hint">WASD — движение · SHIFT — бег · E — взаимодействие · M — карта · P — телефон · ESC — пауза</div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

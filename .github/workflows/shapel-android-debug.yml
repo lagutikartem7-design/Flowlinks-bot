@@ -1,0 +1,42 @@
+name: Shapel Android debug APK
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/a349d3c2-flowlinks-bot"]
+    paths:
+      - "shapel-operation-gryaznulka-pro/**"
+      - ".github/workflows/shapel-android-debug.yml"
+permissions:
+  contents: read
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shapel-operation-gryaznulka-pro
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shapel-operation-gryaznulka-pro/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: npm ci
+      - run: npm run build
+      - name: Generate Android project and sync
+        run: npx cap add android && npx cap sync android
+      - name: Assemble debug APK
+        run: chmod +x android/gradlew && cd android && ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shapel-2d-debug-apk
+          path: shapel-operation-gryaznulka-pro/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
