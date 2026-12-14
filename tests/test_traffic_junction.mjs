@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { getSignalState, getTrafficTargetSpeed, isTrafficVehicleBlocking } from '../shapel-3d/src/vehicle/traffic.js';
+const car=(axis,coord,lane,dir=1,speed=5)=>({axis,lane,dir,speed,group:{position:axis==='x'?{x:coord,z:lane}:{x:lane,z:coord}}});
+assert.equal(getSignalState(1,28).greenAxis,'x');
+assert.equal(getSignalState(15,28).greenAxis,'z');
+assert.equal(getSignalState(13,28).yellow,true);
+const horizontal=car('x',-12,-3.15,1,5);
+assert.ok(getTrafficTargetSpeed(horizontal,[horizontal],{x:50,z:30},false,5,{greenAxis:'z'})<5,'red signal must brake approaching horizontal traffic');
+assert.equal(getTrafficTargetSpeed(horizontal,[horizontal],{x:50,z:30},false,5,{greenAxis:'x'}),5,'green signal must not brake');
+const vertical=car('z',-12,-3.15,1,5);
+assert.ok(getTrafficTargetSpeed(vertical,[vertical],{x:50,z:30},false,5,{greenAxis:'x'})<5,'red signal must brake approaching vertical traffic');
+const lead=car('z',-8,-3.15,1,4), follower=car('z',-15,-3.15,1,5);
+assert.ok(getTrafficTargetSpeed(follower,[lead,follower],{x:99,z:99},false,5)>0 && getTrafficTargetSpeed(follower,[lead,follower],{x:99,z:99},false,5)<5,'same-lane following should brake smoothly');
+assert.ok(getTrafficTargetSpeed(follower,[lead,follower],{x:99,z:99},false,5,{greenAxis:'z'})<5,'green signal still preserves safe following distance');
+assert.ok(isTrafficVehicleBlocking(-3.15,-12,[vertical]));
+assert.ok(!isTrafficVehicleBlocking(20,20,[vertical]));
+console.log('traffic junction tests: PASS');

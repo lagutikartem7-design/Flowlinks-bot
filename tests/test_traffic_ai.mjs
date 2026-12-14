@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { getTrafficTargetSpeed, isTrafficVehicleBlocking } from '../shapel-3d/src/vehicle/traffic.js';
+const makeCar = (x, lane=0, dir=1, speed=5) => ({group:{position:{x,z:lane}},lane,dir,speed});
+const car = makeCar(0), ahead = makeCar(8);
+assert.ok(getTrafficTargetSpeed(car,[car,ahead],{x:100,z:0},false) < car.speed, 'traffic should brake for a slower lead car');
+assert.equal(getTrafficTargetSpeed(car,[car,makeCar(30)],{x:100,z:0},false),car.speed,'distant traffic should not brake');
+assert.equal(getTrafficTargetSpeed(car,[car,makeCar(-5)],{x:100,z:0},false),car.speed,'cars behind should not affect speed');
+assert.equal(getTrafficTargetSpeed(car,[car],{x:2.5,z:0},true),0,'traffic should stop before a stationary player vehicle');
+assert.ok(isTrafficVehicleBlocking(0,0,[makeCar(1)]) ,'nearby traffic vehicle should block penetration');
+assert.ok(!isTrafficVehicleBlocking(0,5,[makeCar(1)]),'adjacent lane should not block');
+assert.ok(!isTrafficVehicleBlocking(10,0,[makeCar(1)]),'distant traffic should not block');
+console.log('traffic AI tests: PASS');

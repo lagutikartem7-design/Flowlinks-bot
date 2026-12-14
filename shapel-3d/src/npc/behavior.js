@@ -9,9 +9,17 @@ const profiles = {
  kid:{speed:.52,wait:2,path:[[0,0],[.6,0],[.6,.45]]},
  vera:{speed:.32,wait:4,path:[[0,0],[.5,0],[.5,-.4]]}
 };
+function generatedProfile(id, n) {
+ // Stable per-id pedestrian routes: no Math.random() so QA/replays are deterministic.
+ let seed=0; for (const c of id) seed=(seed*31+c.charCodeAt(0))>>>0;
+ const angle=(seed%6283)/1000, radius=1.15+(seed%17)/10;
+ const x=Math.cos(angle)*radius, z=Math.sin(angle)*radius;
+ const x2=Math.cos(angle+Math.PI*.72)*radius, z2=Math.sin(angle+Math.PI*.72)*radius;
+ return {speed:.2+(seed%13)/100,wait:1.5+(seed%25)/10,path:[[0,0],[x,z],[x2,z2],[-x*.65,-z*.65]]};
+}
 export function initNpcBehavior(npcs) {
  for (const [id, n] of Object.entries(npcs)) {
-  n.behavior={profile:profiles[id],index:1,wait:0,phase:0,state:'walking'};
+  n.behavior={profile:profiles[id]||generatedProfile(id,n),index:1,wait:0,phase:0,state:'walking'};
  }
 }
 export function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null) {
