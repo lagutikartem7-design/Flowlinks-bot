@@ -18,12 +18,15 @@ export function getTrafficTargetSpeed(car, trafficCars, player, playerInCar, bas
     if (gap <= 0) continue;
     if (gap < 14) target = Math.min(target, Math.max(0, (gap - 3.2) * .72));
   }
-  if (playerInCar) {
+  // Both a pedestrian and the player's vehicle should be visible obstacles.
+  // Only an object in front in this lane influences the target speed.
+  if (player && Number.isFinite(player.x) && Number.isFinite(player.z)) {
     const playerLong = axis === 'z' ? player.z : player.x;
     const playerLane = axis === 'z' ? player.x : player.z;
+    const clearance = playerInCar ? 3.4 : 3.0;
     if (Math.abs(playerLane - car.lane) < 1.8) {
       const gap = (playerLong - longitudinal(car)) * car.dir;
-      if (gap > 0 && gap < 15) target = Math.min(target, Math.max(0, (gap - 3.4) * .68));
+      if (gap >= 0 && gap < 15) target = Math.min(target, Math.max(0, (gap - clearance) * .68));
     }
   }
   const crossAxisOffset = Math.abs(car.lane || 0);

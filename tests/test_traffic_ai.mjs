@@ -10,3 +10,6 @@ assert.ok(isTrafficVehicleBlocking(0,0,[makeCar(1)]) ,'nearby traffic vehicle sh
 assert.ok(!isTrafficVehicleBlocking(0,5,[makeCar(1)]),'adjacent lane should not block');
 assert.ok(!isTrafficVehicleBlocking(10,0,[makeCar(1)]),'distant traffic should not block');
 console.log('traffic AI tests: PASS');
+assert.equal(getTrafficTargetSpeed(car,[car],{x:2,z:0},false),0,'traffic should stop for a pedestrian in the lane');
+assert.equal(getTrafficTargetSpeed(car,[car],{x:-2,z:0},false),car.speed,'pedestrian behind car should not stop it');
+assert.equal(getTrafficTargetSpeed(car,[car],{x:2,z:5},false),car.speed,'pedestrian on sidewalk should not stop traffic');

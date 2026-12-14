@@ -3,9 +3,20 @@
  * Adds two side-street junctions, pedestrian infrastructure, a marked parking court
  * and a small landscaped pocket park. Geometry is instanced to keep draw calls low.
  */
-export function createDistrictExpansion(THREE, scene, box, M) {
+// Keep the north-south avenue open at both collector intersections.
+export function collectorSideSegments() {
+  return [{x:-24.5,width:35},{x:24.5,width:35}];
+}
+export function createDistrictExpansion(THREE, scene, _box, M) {
+  // All district boxes are static: group by material into instanced meshes.
+  // The former per-piece Mesh/geometry approach produced hundreds of draw calls.
+  const batches = new Map();
+  const box = (w,h,d,material,x,y,z) => {
+    if (!batches.has(material)) batches.set(material, []);
+    batches.get(material).push({w,h,d,x,y,z});
+  };
   const mats = {
-    road: new THREE.MeshStandardMaterial({ color: 0x4c5554, roughness: 0.96 }),
+    road: M.road,
     curb: new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.94 }),
     sidewalk: new THREE.MeshStandardMaterial({ color: 0xb9b5a4, roughness: 0.96 }),
     line: new THREE.MeshStandardMaterial({ color: 0xe9dfc8, roughness: 0.9 }),
@@ -21,7 +32,7 @@ export function createDistrictExpansion(THREE, scene, box, M) {
   // producing two additional four-way junctions within the playable district.
   for (const z of [-30, 30]) {
     box(84, 0.13, 9, mats.road, 0, 0.065, z);
-    box(84, 0.025, 0.11, mats.yellow, 0, 0.145, z);
+    for (const segment of collectorSideSegments()) box(segment.width, 0.025, 0.11, mats.yellow, segment.x, 0.145, z);
     for (let x = -39; x <= 39; x += 8) {
       if (Math.abs(x) < 8) continue; // keep the junction box visually clear
       box(2.6, 0.025, 0.09, mats.line, x, 0.15, z - 2.15);
@@ -29,10 +40,13 @@ export function createDistrictExpansion(THREE, scene, box, M) {
     }
     // Sidewalks and raised curbs on both sides.
     for (const side of [-1, 1]) {
-      box(84, 0.18, 1.65, mats.sidewalk, 0, 0.09, z + side * 5.45);
-      box(84, 0.2, 0.16, mats.curb, 0, 0.19, z + side * 4.62);
+      for (const segment of collectorSideSegments()) {
+        box(segment.width, 0.18, 1.65, mats.sidewalk, segment.x, 0.09, z + side * 5.45);
+        box(segment.width, 0.2, 0.16, mats.curb, segment.x, 0.19, z + side * 4.62);
+      }
       // Repeated sidewalk joints.
       for (let x = -40; x <= 40; x += 4) {
+        if (Math.abs(x) < 8) continue;
         box(0.025, 0.012, 1.5, mats.curb, x, 0.187, z + side * 5.45);
       }
     }
@@ -90,5 +104,16 @@ export function createDistrictExpansion(THREE, scene, box, M) {
   for (let x = 9; x <= 27; x += 3) {
     const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.72, 8), mats.metal);
     bollard.position.set(x, 0.36, 35.8); bollard.castShadow = true; scene.add(bollard);
+  }
+  const dummy = new THREE.Object3D();
+  for (const [material, pieces] of batches) {
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1), material, pieces.length);
+    pieces.forEach((p,i)=>{
+      dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();
+      mesh.setMatrixAt(i,dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
   }
 }
