@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const source = await readFile(new URL('../shapel-3d/src/world/day-cycle.js', import.meta.url), 'utf8');
+const { createDayCycle, stepDayCycle, formatGameTime, DAY_CYCLE_SECONDS } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+assert.equal(createDayCycle(-1).hour, 23);
+assert.equal(formatGameTime(16.25), '16:15');
+assert.equal(stepDayCycle(createDayCycle(12), 0).daylight, 1);
+assert.equal(stepDayCycle(createDayCycle(0), 0).daylight, 0);
+assert.equal(stepDayCycle(createDayCycle(6), 0).twilight, 1);
+assert.equal(stepDayCycle({ seconds: DAY_CYCLE_SECONDS - .05 }, .1).hour < .01, true);
+assert.equal(stepDayCycle(createDayCycle(12), NaN).hour, 12);
+console.log('day cycle PASS');
