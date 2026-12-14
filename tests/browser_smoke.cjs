@@ -18,7 +18,7 @@ const path = require('node:path');
       assert.match(await page.locator('#modelStatus').innerText(),/автомобиль и окружение загружены/);
       const environment = await page.evaluate(()=>window.SHAPEL_ENV_READY);assert.equal(environment.placements,76);assert.equal(environment.failures,0);
       assert.equal(await page.locator('#game canvas').count(),1);
-      await page.locator('#start').click(); await page.locator('#modalBtn').click();
+      await page.locator('#start').click(); await page.locator('#introNext').click(); await page.locator('#introChoices button').first().click(); await page.locator('#introNext').click();
       await page.locator('#settingsBtn').click(); await page.locator('#choices button').nth(2).click();
       const before=JSON.parse(await page.evaluate(()=>localStorage.getItem('shapel-legend-save-v1')));
       if(mobile){

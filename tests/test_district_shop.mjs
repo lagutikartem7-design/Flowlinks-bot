@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const code=await readFile(new URL('../shapel-3d/src/save/state.js',import.meta.url),'utf8');
+const code=(await readFile(new URL('../shapel-3d/src/save/state.js',import.meta.url),'utf8')).replace('../world/city-map.js', new URL('../shapel-3d/src/world/city-map.js',import.meta.url).href);
 const {defaultState,decodeSave}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const old=decodeSave(JSON.stringify({stage:7,inventory:[],x:0,z:0,money:60}),clamp);
