@@ -1,5 +1,5 @@
 import { CITY_MAP_VERSION, CITY_BOUNDS } from '../world/city-map.js';
-export const defaultState=()=>({stage:0,friendship:0,introChoice:null,rep:0,money:20,inventory:[],choice:null,side:0,secret:false,ending:null,x:-4,z:15,carX:-13,carZ:5,carYaw:0,driving:false,delivery:0,date:0,owned:[],coffeeCount:0,workCount:0,workTotal:0,rainEnabled:false,mapVersion:CITY_MAP_VERSION,introSeen:false,phoneReply:null});
+export const defaultState=()=>({stage:0,friendship:0,introChoice:null,rep:0,money:20,inventory:[],choice:null,side:0,secret:false,ending:null,x:-4,z:15,carX:-13,carZ:5,carYaw:0,driving:false,delivery:0,deliveryRemaining:null,date:0,owned:[],coffeeCount:0,workCount:0,workTotal:0,rainEnabled:false,mapVersion:CITY_MAP_VERSION,introSeen:false,phoneReply:null});
 
 // Keep the original v1 schema and bounds, so existing saves remain compatible.
 export function decodeSave(raw, clamp) {

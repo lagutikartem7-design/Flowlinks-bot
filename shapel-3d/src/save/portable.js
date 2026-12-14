@@ -25,6 +25,7 @@ export function parsePortableSave(text, clamp) {
   if(!Number.isInteger(value.stage)||value.stage<0||value.stage>7||!stringList(value.inventory)||!finite(value.x)||!finite(value.z))throw new Error('В файле отсутствуют корректные данные игры');
   for(const field of ['x','z','carX','carZ','mashaX','mashaZ'])optional(field,range(-1000,1000));
   optional('carYaw',range(-10000,10000));
+  optional('deliveryRemaining',v=>v===null||(finite(v)&&v>=0&&v<=45));
   for(const field of ['money','rep','workTotal','coffeeCount'])optional(field,integer(field==='rep'?-1000000:0,1000000000));
   for(const [field,max] of [['side',3],['date',3],['delivery',2],['workCount',3]])optional(field,integer(0,max));
   for(const field of ['secret','driving','rainEnabled','introSeen'])optional(field,v=>typeof v==='boolean');

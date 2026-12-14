@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {restoreDeliveryTimer,startDeliveryTimer,stepDeliveryTimer,DELIVERY_DURATION} from '../shapel-3d/src/missions/delivery-timer.js';
+import {decodeSave,defaultState} from '../shapel-3d/src/save/state.js';
+import {serializePortableSave,parsePortableSave} from '../shapel-3d/src/save/portable.js';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+assert.equal(restoreDeliveryTimer(null,false),null);assert.equal(restoreDeliveryTimer(undefined,true),45);
+assert.equal(restoreDeliveryTimer(0,true),0);assert.equal(restoreDeliveryTimer(19.5,true),19.5);
+assert.equal(startDeliveryTimer(null),DELIVERY_DURATION);assert.equal(startDeliveryTimer(19.5),19.5);
+assert.equal(stepDeliveryTimer(null,.05),null);assert.equal(stepDeliveryTimer(.01,.05),0);assert.equal(stepDeliveryTimer(20,NaN),20);assert.equal(stepDeliveryTimer(20,5),19.95);
+let state={...defaultState(),delivery:1,deliveryRemaining:19.75};let saved=decodeSave(JSON.stringify(state),clamp);assert.equal(saved.deliveryRemaining,19.75);
+assert.equal(parsePortableSave(serializePortableSave(state,clamp),clamp).deliveryRemaining,19.75);
+assert.throws(()=>parsePortableSave(JSON.stringify({...state,deliveryRemaining:46}),clamp));
+console.log('PASS countdown start, resume, limits, old saves and portable round trip');
