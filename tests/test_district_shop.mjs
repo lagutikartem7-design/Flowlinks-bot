@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const code=await readFile(new URL('../shapel-3d/src/save/state.js',import.meta.url),'utf8');
+const {defaultState,decodeSave}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const old=decodeSave(JSON.stringify({stage:7,inventory:[],x:0,z:0,money:60}),clamp);
+assert.deepEqual(old.owned,[]);assert.equal(old.coffeeCount,0);assert.equal(old.money,60);
+const invalid=decodeSave(JSON.stringify({...defaultState(),owned:'broken',coffeeCount:-2}),clamp);
+assert.deepEqual(invalid.owned,[]);assert.equal(invalid.coffeeCount,0);
+const updated=decodeSave(JSON.stringify({...defaultState(),owned:['Кроссовки'],coffeeCount:2}),clamp);
+assert.deepEqual(updated.owned,['Кроссовки']);assert.equal(updated.coffeeCount,2);
+console.log('PASS shop save defaults, malformed fields and round-trip');
