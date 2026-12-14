@@ -1,7 +1,7 @@
 // Lightweight procedural posing for the original segmented hero, not skeletal motion capture.
 // Distance drives the gait so pushing against a wall does not make the feet run in place.
 export function createLocomotion() {
-  return { phase: 0, time: 0, activity: 0, sprint: 0, airborne: 0,
+  return { phase: 0, time: 0, speed: 0, activity: 0, sprint: 0, airborne: 0,
     leftLeg: 0, rightLeg: 0, leftArm: 0, rightArm: 0, bob: 0, sway: 0, state: 'idle' };
 }
 
@@ -10,6 +10,7 @@ export function stepLocomotion(pose, dt, distance, sprinting, jumping) {
   distance = Number.isFinite(distance) ? Math.max(0, Math.min(distance, dt * 12)) : 0;
   const actualSpeed = dt > 0 ? distance / dt : 0;
   const approach = (current, target, rate) => current + (target - current) * (1 - Math.exp(-rate * dt));
+  pose.speed = actualSpeed;
   pose.time += dt;
   pose.phase = (pose.phase + distance * 2.05) % (Math.PI * 2);
   pose.activity = approach(pose.activity, Math.min(actualSpeed / 5.5, 1), 13);
@@ -27,4 +28,13 @@ export function stepLocomotion(pose, dt, distance, sprinting, jumping) {
   pose.sway = approach(pose.sway, grounded * Math.sin(pose.phase) * pose.activity * .025, 10);
   pose.state = jumping ? 'jump' : actualSpeed > .2 ? (sprinting ? 'sprint' : 'walk') : 'idle';
   return pose;
+}
+
+// Playback rate is proportional to observed travel. This reduces, but cannot
+// eliminate, foot sliding without authored contacts and inverse kinematics.
+export function locomotionPlaybackRate(state, speed) {
+  if (!Number.isFinite(speed)) speed = 0;
+  if (state === 'walk') return Math.max(.2, Math.min(1.5, speed / 5.5));
+  if (state === 'sprint') return Math.max(.2, Math.min(1.5, speed / 10));
+  return 1;
 }

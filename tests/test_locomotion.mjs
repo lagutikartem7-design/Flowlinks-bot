@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createLocomotion,stepLocomotion} from '../shapel-3d/src/player/locomotion.js';
+import {createLocomotion,stepLocomotion,locomotionPlaybackRate} from '../shapel-3d/src/player/locomotion.js';
 const p=createLocomotion();
 for(let i=0;i<60;i++) stepLocomotion(p,1/60,0,false,false);
 assert.equal(p.state,'idle'); assert.equal(p.phase,0); assert(Math.abs(p.leftArm)>.001,'idle has subtle movement');
@@ -14,6 +14,11 @@ for(let i=0;i<30;i++) stepLocomotion(p,1/60,0,false,true);
 assert.equal(p.state,'jump'); assert(p.airborne>.9); assert(p.leftArm<-.3 && p.rightArm<-.3);
 for(let i=0;i<90;i++) stepLocomotion(p,1/60,0,false,false);
 assert.equal(p.state,'idle'); assert(p.airborne<.001); assert(Math.abs(p.bob)<.001);
+assert.equal(locomotionPlaybackRate('walk',2.75),.5);
+assert.equal(locomotionPlaybackRate('sprint',10),1);
+assert.equal(locomotionPlaybackRate('walk',100),1.5);
+assert.equal(locomotionPlaybackRate('jump',0),1);
+assert.equal(locomotionPlaybackRate('walk',NaN),.2);
 const a=createLocomotion(),b=createLocomotion();
 for(let i=0;i<60;i++)stepLocomotion(a,1/60,5/60,false,false);
 for(let i=0;i<30;i++)stepLocomotion(b,1/30,5/30,false,false);
