@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {defaultState} from '../shapel-3d/src/save/state.js';
+import {parsePortableSave,serializePortableSave,replaceStoredSave,MAX_SAVE_BYTES} from '../shapel-3d/src/save/portable.js';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const state={...defaultState(),stage:5,rep:4,money:112,inventory:['Колонка','Кофе'],phoneReply:'ready',introSeen:true};
+const text=serializePortableSave(state,clamp);assert.deepEqual(parsePortableSave(text,clamp),state);
+const legacy={stage:0,inventory:[],x:0,z:0};assert.equal(parsePortableSave(JSON.stringify(legacy),clamp).introSeen,true);
+for(const bad of ['{','null','[]',JSON.stringify({format:'other',version:1,state}),JSON.stringify({format:'shapel-3d-save',version:99,state}),JSON.stringify({...state,money:'money'}),JSON.stringify({...state,date:99}),JSON.stringify({...state,inventory:[{}]}),JSON.stringify({...state,choice:'bogus'}),' '.repeat(MAX_SAVE_BYTES+1)])assert.throws(()=>parsePortableSave(bad,clamp));
+const map=new Map([['save','old bytes']]);const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v)};
+assert.equal(replaceStoredSave(storage,'save','backup',state),true);assert.equal(map.get('backup'),'old bytes');assert.deepEqual(JSON.parse(map.get('save')),state);
+const failBackup={...storage,setItem(k,v){if(k==='backup')throw Error('quota');map.set(k,v)}};const before=map.get('save');assert.throws(()=>replaceStoredSave(failBackup,'save','backup',state));assert.equal(map.get('save'),before);
+const failWrite={...storage,setItem(k,v){if(k==='save')throw Error('quota');map.set(k,v)}};assert.throws(()=>replaceStoredSave(failWrite,'save','backup',{...state,money:999}));assert.equal(map.get('save'),before);assert.equal(map.get('backup'),before);
+const empty=new Map();const newStorage={getItem:k=>empty.get(k)??null,setItem:(k,v)=>empty.set(k,v)};assert.equal(replaceStoredSave(newStorage,'save','backup',state),false);assert(!empty.has('backup'));
+console.log('PASS portable save round-trip, legacy, invalid/future/oversize, backup and storage failure safety');

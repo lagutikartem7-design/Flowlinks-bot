@@ -30,7 +30,7 @@ const path = require('node:path');
       await page.locator('#pauseBtn').click();assert.equal(await page.locator('#modalTitle').innerText(),'Район подождёт');
       const after=JSON.parse(await page.evaluate(()=>localStorage.getItem('shapel-legend-save-v1')));
       assert(Math.hypot(after.x-before.x,after.z-before.z)>.05,'movement changed saved position');
-      await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();assert.equal(await page.locator('#choices button').count(),7);
+      await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();assert.equal(await page.locator('#choices button').count(),8);
       await page.locator('#choices button').nth(2).click();assert.match(await page.locator('#toast').innerText(),/низкое/);
       await page.locator('#settingsBtn').click();await page.locator('#choices button').nth(6).click();assert.equal(await page.evaluate(()=>localStorage.getItem('shapel-audio-enabled')),'0');
       if(process.env.SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,mobile?'mobile.png':'desktop.png')});

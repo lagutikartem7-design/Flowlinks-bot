@@ -31,3 +31,5 @@
 @media(max-width:600px){.intro-frame{padding:22px 18px}.intro-letterbox{height:4vh}.intro-choices button{font-size:13px}.intro-body{font-size:14px}}
 
 @media(max-height:500px){.intro-overlay{display:block;padding:8px 12px}.intro-letterbox{display:none}.intro-frame{margin:auto;padding:12px 16px}.intro-frame h2{font-size:23px;margin:7px 0}.intro-choices{margin:8px 0}.intro-choices button{min-height:40px;padding:8px}.intro-body{font-size:13px;line-height:1.35}}
+
+.backup-menu{display:block;margin-top:15px;padding:10px 14px;border:1px solid #b6d99c88;border-radius:7px;background:#172d25dd;color:#e3f2d5;font-weight:800;font-size:11px;letter-spacing:.06em;min-height:44px}

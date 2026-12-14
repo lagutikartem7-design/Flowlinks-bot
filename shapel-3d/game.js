@@ -777,6 +777,59 @@ function decodeSave(raw, clamp) {
   } catch (_) { return null; }
 }
 
+
+
+const PORTABLE_SAVE_FORMAT = 'shapel-3d-save';
+const PORTABLE_SAVE_VERSION = 1;
+const MAX_SAVE_BYTES = 128 * 1024;
+
+// Import checks are intentionally stricter than the existing in-browser migration.
+// Unknown fields are retained for old saves, but known fields must not be malformed.
+function parsePortableSave(text, clamp) {
+  if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_SAVE_BYTES) throw new Error('Файл слишком большой или не является текстом');
+  let parsed;
+  try { parsed = JSON.parse(text); } catch (_) { throw new Error('Файл не является корректным JSON'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Неверный формат сохранения');
+  let value=parsed;
+  if (Object.hasOwn(parsed,'format') || Object.hasOwn(parsed,'version') || Object.hasOwn(parsed,'state')) {
+    if (parsed.format !== PORTABLE_SAVE_FORMAT || parsed.version !== PORTABLE_SAVE_VERSION || !parsed.state || typeof parsed.state !== 'object' || Array.isArray(parsed.state)) throw new Error('Неизвестный формат или версия файла');
+    value=parsed.state;
+  }
+  const optional=(name,check)=>{if(Object.hasOwn(value,name)&&!check(value[name]))throw new Error('Некорректное поле: '+name)};
+  const finite=n=>typeof n==='number'&&Number.isFinite(n);
+  const integer=(min,max)=>n=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+  const range=(min,max)=>n=>finite(n)&&n>=min&&n<=max;
+  const stringList=a=>Array.isArray(a)&&a.length<=4096&&a.every(v=>typeof v==='string'&&v.length<=200);
+  if(!Number.isInteger(value.stage)||value.stage<0||value.stage>7||!stringList(value.inventory)||!finite(value.x)||!finite(value.z))throw new Error('В файле отсутствуют корректные данные игры');
+  for(const field of ['x','z','carX','carZ','mashaX','mashaZ'])optional(field,range(-1000,1000));
+  optional('carYaw',range(-10000,10000));
+  for(const field of ['money','rep','workTotal','coffeeCount'])optional(field,integer(field==='rep'?-1000000:0,1000000000));
+  for(const [field,max] of [['side',3],['date',3],['delivery',2],['workCount',3]])optional(field,integer(0,max));
+  for(const field of ['secret','driving','rainEnabled','introSeen'])optional(field,v=>typeof v==='boolean');
+  optional('friendship',range(-1,1));
+  optional('owned',stringList);
+  for(const [field,allowed] of Object.entries({choice:[null,'team','solo'],ending:[null,'legend','scandal'],introChoice:[null,'support','brag','listen','delegate'],phoneReply:[null,'ready','details','tease']}))optional(field,v=>allowed.includes(v));
+  optional('mapVersion',integer(1,CITY_MAP_VERSION));
+  const result=decodeSave(JSON.stringify(value),clamp);
+  if(!result)throw new Error('Сохранение несовместимо с этой версией игры');
+  return result;
+}
+
+function serializePortableSave(state,clamp) {
+  const data=JSON.stringify({format:PORTABLE_SAVE_FORMAT,version:PORTABLE_SAVE_VERSION,state});
+  parsePortableSave(data,clamp);
+  return data;
+}
+
+// Backup must be committed before replacement. If backing up fails, never write
+// the target. localStorage.setItem is atomic for a single key, not across keys.
+function replaceStoredSave(storage,key,backupKey,state) {
+  const before=storage.getItem(key);
+  if(before!==null)storage.setItem(backupKey,before);
+  storage.setItem(key,JSON.stringify(state));
+  return before!==null;
+}
+
 const chapters=['ПРОЛОГ · Операция «Грязнулька»','ПРОЛОГ · Свидетель у магазина','ПРОЛОГ · Разговор с диджеем','ПРОЛОГ · Пропавшая колонка','ПРОЛОГ · Проверка звука','ПРОЛОГ · Честное слово','ПРОЛОГ · Слово со сцены','ПРОЛОГ · Что дальше'];
 const goals=['Поговори с Дербаном во дворе','Расспроси продавца о колонке','Расспроси диджея на остановке','Найди колонку в парке','Вернись к диджею','Обсуди план с организатором','Выступи у дома культуры','Район открыт для исследования'];
 const hints=['Жёлтое кольцо и точка на карте ведут к цели','Магазин справа от двора','У остановки слышали странный звук','Колонка спрятана за деревьями','Проверь питание вместе с диджеем','Время решить, кто получит благодарность','Последствия зависят от репутации и твоего решения','Поговори с жителями или найди секрет'];
@@ -810,6 +863,7 @@ const prologue = {
   friendLegacy: '\n\nДербан: «В городе будет интересно. Я уже придумал план — осталось проверить его на людях».',
   endNote: '\n\nКонец доступного пролога. Город и продолжение кампании ещё не созданы; существующие побочные дела доступны в районе.'
 };
+
 
 
 
@@ -1104,6 +1158,41 @@ function resetHeroLocomotion(){
 let vehicleState=createVehicleState();const input={x:0,z:0,keys:{},brakeTouch:false,handbrakeTouch:false}, clock=new THREE.Clock();const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SAVE='shapel-legend-save-v1';let canSave=true;function save(){try{state.mapVersion=CITY_MAP_VERSION;state.x=hero.root.position.x;state.z=hero.root.position.z;state.carX=ride.group.position.x;state.carZ=ride.group.position.z;state.carYaw=ride.group.rotation.y;state.driving=inCar;state.mashaX=npcs.vera.root.position.x;state.mashaZ=npcs.vera.root.position.z;localStorage.setItem(SAVE,JSON.stringify(state))}catch(e){if(canSave)toast('Сохранение недоступно в этом браузере');canSave=false}}
 function load(){try{return decodeSave(localStorage.getItem(SAVE),cl)}catch(e){return null}}
+const SAVE_BACKUP=SAVE+'-import-backup';
+function snapshotForExport(){return {...state,mapVersion:CITY_MAP_VERSION,x:hero.root.position.x,z:hero.root.position.z,carX:ride.group.position.x,carZ:ride.group.position.z,carYaw:ride.group.rotation.y,driving:inCar,mashaX:npcs.vera.root.position.x,mashaZ:npcs.vera.root.position.z};}
+function saveNotice(title,text){dialog('СОХРАНЕНИЕ',title,text)}
+function exportProgress(){
+ try{
+  const data=state?snapshotForExport():load();
+  if(!data){saveNotice('Нет сохранения','Сначала начни игру и сохрани прогресс.');return}
+  const blob=new Blob([serializePortableSave(data,cl)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='shapel-progress.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  saveNotice('Файл подготовлен','Браузер скачивает shapel-progress.json. Храни этот файл отдельно: он нужен для переноса прогресса.');
+ }catch(e){saveNotice('Не удалось создать файл','Прогресс не изменён. '+e.message)}
+}
+function importConfirmation(data,isBackup=false){
+ const origin=isBackup?'резервную копию':'выбранный файл';
+ dialog('ПЕРЕНОС СОХРАНЕНИЯ','Проверка перед заменой','Источник: '+origin+'. Этап: '+data.stage+' из 7; деньги: '+data.money+' ₽; предметов: '+data.inventory.length+'. Текущее сохранение будет заменено, а его предыдущая версия останется в резервной копии этого браузера. Старые поля и координаты могут быть приведены к поддерживаемому формату.',[
+  ['Заменить сохранение',()=>{
+   try{const hadSave=replaceStoredSave(localStorage,SAVE,SAVE_BACKUP,data);canSave=true;$('continue').classList.remove('hidden');saveNotice('Сохранение перенесено','Выбери «Продолжить» в главном меню. '+(hadSave?'Для отмены замены открой предыдущую копию в этом же браузере.':'Ранее сохранения в этом браузере не было.'))}
+   catch(e){saveNotice('Замена не выполнена','Браузер не сохранил данные. Прежнее сохранение не заменено; проверь доступ к хранилищу и свободное место.')}
+  }],['Отмена',()=>{}]
+ ]);
+}
+function portableMenu(){
+ if(state){dialog('ПРОГРЕСС','Резервная копия','Скачай текущий прогресс в файл. Для импорта или восстановления сначала вернись в главное меню, перезагрузив страницу после сохранения.',[['Скачать прогресс',exportProgress],['Назад',()=>{}]]);return}
+ dialog('ПРОГРЕСС','Резервная копия','Можно скачать прогресс, загрузить файл или вернуть предыдущую копию после импорта. Импорт меняет сохранение только после подтверждения.',[
+  ['Скачать прогресс',exportProgress],['Загрузить файл',()=>{$('saveFile').value='';$('saveFile').click()}],
+  ['Восстановить предыдущую копию',()=>{try{const raw=localStorage.getItem(SAVE_BACKUP);if(!raw){saveNotice('Копии пока нет','Она создаётся перед заменой существующего сохранения при импорте.');return}importConfirmation(parsePortableSave(raw,cl),true)}catch(e){saveNotice('Копия недоступна',e.message)}}],['Назад',()=>{}]
+ ]);
+}
+$('backupBtn').onclick=portableMenu;
+$('saveFile').onchange=async()=>{
+ const file=$('saveFile').files?.[0];if(!file)return;
+ try{if(file.size>MAX_SAVE_BYTES)throw new Error('Файл слишком большой');const raw=await file.text();const data= parsePortableSave(raw,cl);if(state)throw new Error('Импорт доступен только в главном меню');importConfirmation(data)}
+ catch(e){saveNotice('Файл не принят',e.message+' Прогресс не изменён.')}
+ finally{$('saveFile').value=''}
+};
 function sync(){let t=targetIds[state.stage];marker.visible=!!t;if(t){marker.position.x=places[t].x;marker.position.z=places[t].z}$('cells').textContent=state.rep;$('points').textContent=state.money;$('mission').textContent=goals[state.stage];$('missionHint').textContent=hints[state.stage]}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');toastTimer=3}
 function closeDialog(){dialogOpen=false;paused=false;$('modal').classList.add('hidden');$('choices').replaceChildren();$('modalBtn').classList.remove('hidden');clock.getDelta()}
@@ -1253,7 +1342,7 @@ const frameMonitor=createFrameMonitor();
 function frameDiagnostics(){const result=frameMonitor.summary();const text=result?`Последние ${result.count} интервалов во время игры: среднее ${result.meanMs.toFixed(1)} мс, медиана ${result.medianMs.toFixed(1)} мс, 95-й перцентиль ${result.p95Ms.toFixed(1)} мс, оценка ${result.fps.toFixed(1)} FPS. Показатели зависят от текущей сцены и устройства; это не полный профилировщик.`:'Пока нет данных. Поиграй немного и открой диагностику снова.';dialog('ДИАГНОСТИКА','Кадры на этом устройстве',text+' Данные остаются в браузере и никуда не отправляются.')}
 function updateHeroAnimation(dt){if(heroMixer&&state&&!paused){let desired=(!inCar&&heroLocomotion.state!=='idle'?(heroLocomotion.state==='jump'?heroClips.Jump:heroLocomotion.state==='sprint'?heroClips.Run:null)||heroClips.Walk:heroClips.Idle)||heroAction;if(desired&&desired!==heroAction){desired.reset().play();if(heroAction)heroAction.crossFadeTo(desired,.22,false);heroAction=desired}if(heroAction)heroAction.setEffectiveTimeScale(inCar?1:locomotionPlaybackRate(heroLocomotion.state,heroLocomotion.speed));heroMixer.update(dt)}}
 function animate(timestamp){requestAnimationFrame(animate);frameMonitor.record(timestamp,!!state&&!paused&&!document.hidden);let dt=Math.min(clock.getDelta(),.05);update(dt);if(state&&!paused){updateDayLighting(dt);updateRain(dt);updateTraffic(dt)}updateHeroAnimation(dt);if(state&&!paused){for(const actor of characterActors){let desired=((actor.npcActor.behavior.state==='walking')?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}if(actor.crowd){const dx=actor.npcActor.root.position.x-camera.position.x,dz=actor.npcActor.root.position.z-camera.position.z;const crowdLimit=quality==='low'?8:quality==='medium'?16:30;const near=actor.npcActor.crowdIndex<crowdLimit&&dx*dx+dz*dz<38*38;actor.model.visible=near;if(near)actor.mixer.update(dt*actor.speedScale)}else actor.mixer.update(dt)}}cameraUpdate(dt);renderer.render(scene,camera);if(state)drawMap()}animate();
-$('start').onclick=()=>{begin(defaultState());save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('phoneBtn').onclick=openPhone;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Погода: '+(state.rainEnabled?'дождь':'ясно'),()=>{state.rainEnabled=!state.rainEnabled;applyWeather();save();toast(state.rainEnabled?'Дождь: сцепление снижено':'Ясная погода')}],['Диагностика кадров',frameDiagnostics],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
+$('start').onclick=()=>{begin(defaultState());save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('phoneBtn').onclick=openPhone;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Погода: '+(state.rainEnabled?'дождь':'ясно'),()=>{state.rainEnabled=!state.rainEnabled;applyWeather();save();toast(state.rainEnabled?'Дождь: сцепление снижено':'Ясная погода')}],['Диагностика кадров',frameDiagnostics],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}],['Резервная копия',portableMenu]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}
 function setQuality(q){quality=q;renderer.shadowMap.enabled=q!=='low';renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight);sun.shadow.needsUpdate=true;toast('Качество: '+({high:'высокое',medium:'среднее',low:'низкое'}[q]))};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(pixelRatio());renderer.setSize(innerWidth,innerHeight)});addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();let k=e.key.length===1?e.key.toLowerCase():e.key;input.keys[k]=true;if(!e.repeat&&k==='e')talk();if(!e.repeat&&k===' ')jump();if(!e.repeat&&k==='Shift')dash();if(!e.repeat&&k==='j')journal();if(!e.repeat&&k==='Escape'&&state&&!dialogOpen)$('pauseBtn').onclick()});addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;input.keys[k]=false});addEventListener('blur',()=>{input.keys={};input.x=input.z=0;input.brakeTouch=false;input.handbrakeTouch=false;if(state)save()});
