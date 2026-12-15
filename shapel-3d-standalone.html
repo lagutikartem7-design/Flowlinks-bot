@@ -4987,6 +4987,7 @@ for(const [x,z] of [[-15,18],[11,18],[23,16],[17,20]])loadWorldModel('kay-bush',
 window.SHAPEL_ENV_READY=Promise.all(worldTasks).then(()=>{envReady=true;readyState();return {placements:worldTasks.length,failures:environmentFailures}});
 const places={friend:npcs.friend.root.position,manager:npcs.manager.root.position,shop:npcs.shop.root.position,dj:npcs.dj.root.position,host:npcs.host.root.position,kid:npcs.kid.root.position,vera:npcs.vera.root.position,date:new THREE.Vector3(22,0,-9),park:new THREE.Vector3(15,0,-13),secret:new THREE.Vector3(-29,0,4),poster:new THREE.Vector3(-5,0,-20)};
 const marker=new THREE.Mesh(new THREE.TorusGeometry(1.3,.08,8,32),new THREE.MeshBasicMaterial({color:0xe3ff69}));marker.rotation.x=Math.PI/2;marker.position.y=.2;scene.add(marker);
+const deliveryMarker=new THREE.Mesh(new THREE.TorusGeometry(1.85,.08,8,32),new THREE.MeshBasicMaterial({color:0xff9e6d}));deliveryMarker.rotation.x=Math.PI/2;deliveryMarker.position.y=.23;deliveryMarker.visible=false;scene.add(deliveryMarker);
 let state,paused=false,dialogOpen=false,elapsed=0,toastTimer=0,dashCooldown=0,dashTime=0,speed=0,jumpVelocity=0,cameraYaw=0,inCar=false,carSpeed=0,deliveryTime=null,deliverySavedSecond=null,quality='high';
 const heroLocomotion=createLocomotion();
 function resetHeroLocomotion(){
@@ -5034,7 +5035,12 @@ $('saveFile').onchange=async()=>{
  finally{$('saveFile').value=''}
 };
 function syncMissionMarker(){const t=targetIds[state.stage];marker.visible=!!t;if(t){marker.position.x=places[t].x;marker.position.z=places[t].z}}
-function syncDeliveryIndicator(){const active=state.delivery===1&&deliveryTime!==null;$('deliveryIndicator').classList.toggle('hidden',!active);if(active)$('deliveryIndicator').textContent='ДОСТАВКА · '+Math.ceil(deliveryTime)+' С';}
+function syncDeliveryIndicator(){
+ const active=state.delivery===1;deliveryMarker.visible=active;
+ if(active){deliveryMarker.position.x=places.dj.x;deliveryMarker.position.z=places.dj.z;}
+ $('deliveryIndicator').classList.toggle('hidden',!active);
+ if(active)$('deliveryIndicator').textContent=deliveryTime===null?'ДОСТАВКА · СЯДЬ В МАШИНУ · ОРАНЖЕВАЯ МЕТКА':'ДОСТАВКА · ОСТАНОВКА · '+Math.ceil(deliveryTime)+' С';
+}
 function sync(){syncMissionMarker();syncDeliveryIndicator();$('cells').textContent=state.rep;$('points').textContent=state.money;$('mission').textContent=goals[state.stage];$('missionHint').textContent=hints[state.stage]}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');toastTimer=3}
 function closeDialog(){dialogOpen=false;paused=false;$('modal').classList.add('hidden');$('choices').replaceChildren();$('modalBtn').classList.remove('hidden');clock.getDelta()}
@@ -5060,7 +5066,7 @@ function districtShop(){
   ['Кофе — 8 ₽',()=>{if(state.money<8){toast('Не хватает денег: нужно 8 ₽');return}state.money-=8;state.coffeeCount++;state.inventory.push('Кофе');save();sync();toast('Кофе добавлен в рюкзак')}],
   ['Назад',()=>{}]]);
 }
-function deliveryOffer(){if(state.delivery===1)dialog('ДОСТАВКА','Маршрут открыт',deliveryTime===null?'Садись в автомобиль и отвези коробку на остановку. Время начнётся при посадке.':'Доставка идёт: осталось '+Math.ceil(deliveryTime)+' секунд. Таймер продолжает идти и пешком, пока игра не на паузе.');else if(state.delivery===2)dialog('ДОСТАВКА','Заказ завершён','Этот заказ уже выполнен.');else dialog('ПОБОЧНОЕ ДЕЛО','Срочная доставка','Продавец: «Отвези коробку на остановку за 45 секунд. Отсчёт начнётся после посадки и продолжится, если выйти из машины. Пауза останавливает время. Осторожно: внутри что-то очень хрупкое. Моя надежда на пунктуальность».',[['Взять заказ',()=>{state.delivery=1;deliveryTime=null;deliverySavedSecond=null;save();toast('Заказ принят: садись в автомобиль')}],['Позже',()=>{}]])}
+function deliveryOffer(){if(state.delivery===1)dialog('ДОСТАВКА','Маршрут открыт',deliveryTime===null?'Садись в автомобиль и отвези коробку на остановку. Время начнётся при посадке.':'Доставка идёт: осталось '+Math.ceil(deliveryTime)+' секунд. Таймер продолжает идти и пешком, пока игра не на паузе.');else if(state.delivery===2)dialog('ДОСТАВКА','Заказ завершён','Этот заказ уже выполнен.');else dialog('ПОБОЧНОЕ ДЕЛО','Срочная доставка','Продавец: «Отвези коробку на остановку за 45 секунд. Отсчёт начнётся после посадки и продолжится, если выйти из машины. Пауза останавливает время. Осторожно: внутри что-то очень хрупкое. Моя надежда на пунктуальность».',[['Взять заказ',()=>{state.delivery=1;deliveryTime=null;deliverySavedSecond=null;save();syncDeliveryIndicator();toast('Заказ принят: садись в автомобиль')}],['Позже',()=>{}]])}
 function phoneFriendship(base){return cl(base+(state.phoneReply==='ready'?1:state.phoneReply==='tease'?-1:0),-1,1)}
 function talk(){if(!state||paused)return;if(audio)audio.play();let p=hero.root.position;
 if(inCar){exitCar();return}
@@ -5099,7 +5105,7 @@ function setCarControls(driving){
  $('jump').setAttribute('aria-label',driving?'Тормоз':'Прыжок');
  $('dash').setAttribute('aria-label',driving?'Ручник':'Рывок');
 }
-function enterCar(){resetHeroLocomotion();inCar=true;setCarControls(true);carSpeed=0;vehicleState=createVehicleState({yaw:ride.group.rotation.y});suspensionState=createSuspensionState();hero.root.visible=false;hero.root.position.set(ride.group.position.x,0,ride.group.position.z);if(state.delivery===1){deliveryTime=startDeliveryTimer(deliveryTime);deliverySavedSecond=Math.ceil(deliveryTime)}save();toast('В машине: стик или WASD — газ и поворот; действие — выйти')}
+function enterCar(){resetHeroLocomotion();inCar=true;setCarControls(true);carSpeed=0;vehicleState=createVehicleState({yaw:ride.group.rotation.y});suspensionState=createSuspensionState();hero.root.visible=false;hero.root.position.set(ride.group.position.x,0,ride.group.position.z);if(state.delivery===1){deliveryTime=startDeliveryTimer(deliveryTime);deliverySavedSecond=Math.ceil(deliveryTime)}save();syncDeliveryIndicator();toast('В машине: стик или WASD — газ и поворот; действие — выйти')}
 function exitCar(){if(Math.abs(carSpeed)>0.8){toast('Сначала остановись');return}let p=ride.group.position;let candidates=[[3,0],[-3,0],[0,3],[0,-3]];let dest=candidates.map(([x,z])=>({x:p.x+x,z:p.z+z})).find(q=>Math.abs(q.x)<=CITY_BOUNDS.pedestrianX&&Math.abs(q.z)<=CITY_BOUNDS.pedestrianZ&&!isBlocked(q.x,q.z));if(!dest){toast('Здесь нет места для выхода');return}resetHeroLocomotion();inCar=false;setCarControls(false);hero.root.visible=true;hero.root.position.set(dest.x,0,dest.z);save();toast('Вы вышли из машины')}
 function updateTraffic(dt){
  trafficSignalSeconds+=dt;const signal=getSignalState(trafficSignalSeconds,28);
@@ -5181,7 +5187,7 @@ if(modelParts){modelParts.l.rotation.x=pose.leftLeg;modelParts.r.rotation.x=pose
 updateDelivery(dt);syncDeliveryIndicator();
 marker.scale.setScalar(1+Math.sin(elapsed*4)*.1);if(toastTimer>0&&(toastTimer-=dt)<=0)$('toast').classList.add('hidden');let nearCar=canEnterCar(hero.root.position);let near=nearCar||nearInteraction(hero.root.position);$('prompt').classList.toggle('hidden',!near);$('prompt').textContent=nearCar?'✦ СЕСТЬ В АВТО':'✦ ДЕЙСТВИЕ';}
 
-function drawMap(){let c=$('minimap').getContext('2d');c.clearRect(0,0,150,150);c.strokeStyle='#ffffff33';c.lineWidth=16;c.beginPath();c.moveTo(0,75);c.lineTo(150,75);c.moveTo(75,0);c.lineTo(75,150);c.moveTo(0,28);c.lineTo(150,28);c.moveTo(0,122);c.lineTo(150,122);c.stroke();function dot(v,color,r){c.fillStyle=color;c.beginPath();c.arc(CITY_MAP_DISPLAY.center+v.x*CITY_MAP_DISPLAY.scale,CITY_MAP_DISPLAY.center+v.z*CITY_MAP_DISPLAY.scale,r,0,7);c.fill()}if(targetIds[state.stage])dot(places[targetIds[state.stage]],'#dbff65',6);if(state.side<3)dot(places.kid,'#8dd2ef',4);if(state.delivery===1)dot(places.dj,'#ff9e6d',5);if(state.date===1)dot(places.date,'#8dd2ef',5);dot(ride.group.position,'#ffa26b',3);dot(hero.root.position,'#fff',5)}
+function drawMap(){let c=$('minimap').getContext('2d');c.clearRect(0,0,150,150);c.strokeStyle='#ffffff33';c.lineWidth=16;c.beginPath();c.moveTo(0,75);c.lineTo(150,75);c.moveTo(75,0);c.lineTo(75,150);c.moveTo(0,28);c.lineTo(150,28);c.moveTo(0,122);c.lineTo(150,122);c.stroke();function dot(v,color,r){c.fillStyle=color;c.beginPath();c.arc(CITY_MAP_DISPLAY.center+v.x*CITY_MAP_DISPLAY.scale,CITY_MAP_DISPLAY.center+v.z*CITY_MAP_DISPLAY.scale,r,0,7);c.fill()}if(targetIds[state.stage])dot(places[targetIds[state.stage]],'#dbff65',6);if(state.side<3)dot(places.kid,'#8dd2ef',4);if(state.delivery===1)dot(places.dj,'#ff9e6d',5);if(state.date===1)dot(places.date,'#8dd2ef',5);dot(ride.group.position,'#79caff',3);dot(hero.root.position,'#fff',5)}
 function cameraUpdate(dt){updateCamera({THREE,camera,hero,obstacles,cameraYaw,dt,width:innerWidth,height:innerHeight})}
 // The imported accelerated cycle only advances during active play; no save format changes.
 const gameClockLabel=document.createElement('div');gameClockLabel.className='game-clock';gameClockLabel.textContent='08:15 · ЯСНО';$('game').appendChild(gameClockLabel);
