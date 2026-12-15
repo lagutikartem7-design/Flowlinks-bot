@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {initNpcBehavior,updateNpcBehavior} from '../shapel-3d/src/npc/behavior.js';
+const masha={homeX:2,homeZ:0,root:{position:{x:2,z:0},rotation:{y:0}},body:{position:{y:0}},l:{rotation:{x:0}},r:{rotation:{x:0}},la:{rotation:{x:0}},ra:{rotation:{x:0}}};
+const npcs={vera:masha};initNpcBehavior(npcs);
+const player={x:100,z:100},car={x:0,z:0};
+updateNpcBehavior(npcs,player,car,[],.1);
+assert.equal(masha.behavior.state,'dodging');
+assert(masha.root.position.x>2,'Masha must move away from the car');
+const first=masha.root.position.x;
+updateNpcBehavior(npcs,player,car,[],.1);
+assert(masha.root.position.x>first,'dodge continues over time');
+assert(masha.behavior.evadeCooldown>0,'dodge cooldown prevents immediate retrigger');
+console.log('PASS Masha car-avoidance dodge state, movement and cooldown');

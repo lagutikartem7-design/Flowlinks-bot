@@ -930,15 +930,38 @@ function generatedProfile(id, n) {
 }
 function initNpcBehavior(npcs) {
  for (const [id, n] of Object.entries(npcs)) {
-  n.behavior={profile:profiles[id]||generatedProfile(id,n),index:1,wait:0,phase:0,state:'walking'};
+  n.behavior={profile:profiles[id]||generatedProfile(id,n),index:1,wait:0,phase:0,state:'walking',evadeTimer:0,evadeCooldown:0};
  }
 }
-function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null) {
- for (const n of Object.values(npcs)) {
+function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null, vehicleMotion=null) {
+ for (const [id,n] of Object.entries(npcs)) {
   if(n===skip)continue;
   const b=n.behavior,p=b.profile,pos=n.root.position;
   const dxPlayer=player.x-pos.x,dzPlayer=player.z-pos.z;
   let move=false, dx=0,dz=0;
+  // Masha makes a short evasive step when a car gets dangerously close.
+  // The compatible rig plays Roll while the high-detail splat is temporarily hidden.
+  if(id==='vera'){
+   b.evadeCooldown=Math.max(0,b.evadeCooldown-dt);
+   if(b.evadeTimer<=0&&b.evadeCooldown<=0){
+    const cx=pos.x-car.x,cz=pos.z-car.z,cd=Math.hypot(cx,cz);
+    // Unknown motion is retained for legacy callers; the game passes real speed/yaw.
+    const speed=vehicleMotion?.speed, yaw=vehicleMotion?.yaw;
+    const movingToward=vehicleMotion==null || (Number.isFinite(speed)&&Number.isFinite(yaw)&&Math.abs(speed)>.8 && (Math.sin(yaw)*speed*cx+Math.cos(yaw)*speed*cz)>0);
+    if(cd>0.001&&cd<3.15&&movingToward){b.evadeTimer=1.6667;b.evadeCooldown=4.5;b.evadeX=cx/cd;b.evadeZ=cz/cd;}
+   }
+   if(b.evadeTimer>0){
+    const step=1.05*Math.min(dt,b.evadeTimer);
+    b.evadeTimer=Math.max(0,b.evadeTimer-dt);b.state='dodging';
+    const nx=pos.x+b.evadeX*step,nz=pos.z+b.evadeZ*step;
+    const blocked=obstacles.some(o=>Math.abs(nx-o.x)<o.hw+.3&&Math.abs(nz-o.z)<o.hd+.3)||Math.abs(nx)>49||Math.abs(nz)>49;
+    if(!blocked){pos.x=nx;pos.z=nz;move=true;}
+    const target=Math.atan2(b.evadeX,b.evadeZ),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));
+    n.root.rotation.y+=delta*(1-Math.exp(-dt*8));
+    b.phase+=dt*8;n.body.position.y=0;
+    continue;
+   }
+  }
   if (dxPlayer*dxPlayer+dzPlayer*dzPlayer<7.84) {
    b.state='reacting';
    const target=Math.atan2(dxPlayer,dzPlayer),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));
@@ -1303,9 +1326,48 @@ const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.85,
 function box(w,h,d,m,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function sphere(r,m,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
 function cylinder(rt,rb,h,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,12),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-// Procedural surface grain avoids fetching textures or relying on external assets.
-function surface(base,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);let n=seed;for(let i=0;i<400;i++){n=(n*1664525+1013904223)>>>0;let x=n%128;n=(n*1664525+1013904223)>>>0;let y=n%128;ctx.fillStyle=i%2?'rgba(0,0,0,.10)':'rgba(255,255,255,.08)';ctx.fillRect(x,y,i%9===0?3:1,i%7===0?2:1)}const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);return tex}
-M.ground.map=surface('#ffffff',42);M.road.map=surface('#ffffff',73);
+// Offline procedural PBR surfaces. The maps are generated deterministically in
+// the browser, so standalone HTML keeps the same material quality without a CDN.
+function surfaceSet(seed, repeat=8, kind='concrete'){
+ const size=512, color=document.createElement('canvas'),height=document.createElement('canvas');
+ color.width=color.height=height.width=height.height=size;
+ const c=color.getContext('2d'),h=height.getContext('2d');
+ c.fillStyle='#dedbd2';c.fillRect(0,0,size,size);h.fillStyle='#808080';h.fillRect(0,0,size,size);
+ let n=seed>>>0;const rnd=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296};
+ // Fine aggregate and broad tonal variation, with a seamless tile edge.
+ for(let i=0;i<5200;i++){
+  const x=rnd()*size,y=rnd()*size,r=.35+rnd()*(kind==='ground'?2.8:1.6),v=Math.floor(105+rnd()*105);
+  c.fillStyle=`rgba(${v},${v},${v},${.025+rnd()*.12})`;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  const hv=Math.max(0,Math.min(255,118+(v-150)*.8));h.fillStyle=`rgba(${hv},${hv},${hv},.22)`;h.fillRect(x,y,Math.max(1,r),Math.max(1,r));
+ }
+ // Scattered worn patches; avoid directional brush marks that expose tile seams.
+ for(let i=0;i<95;i++){
+  const x=rnd()*size,y=rnd()*size,rx=3+rnd()*15,ry=2+rnd()*9;
+  c.fillStyle=rnd()>.5?'rgba(75,72,65,.035)':'rgba(255,255,255,.055)';c.beginPath();c.ellipse(x,y,rx,ry,rnd()*Math.PI,0,Math.PI*2);c.fill();
+ }
+ if(kind==='concrete'){
+  // Hairline joints and tiny aggregate flecks make pavement read as cast slabs.
+  c.strokeStyle='rgba(75,72,66,.13)';c.lineWidth=1;
+  for(let y=64;y<size;y+=128){c.beginPath();c.moveTo(0,y);c.lineTo(size,y);c.stroke()}
+  for(let x=64;x<size;x+=128){c.beginPath();c.moveTo(x,0);c.lineTo(x,size);c.stroke()}
+ }
+ const colorTex=new THREE.CanvasTexture(color),heightTex=new THREE.CanvasTexture(height);
+ for(const t of [colorTex,heightTex]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+ colorTex.colorSpace=THREE.SRGBColorSpace;
+ const data=h.getImageData(0,0,size,size).data,normal=document.createElement('canvas');normal.width=normal.height=size;const nc=normal.getContext('2d'),nd=nc.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,l=data[(y*size+((x+size-1)%size))*4],r=data[(y*size+((x+1)%size))*4],u=data[(((y+size-1)%size)*size+x)*4],d=data[(((y+1)%size)*size+x)*4];
+  const nx=(l-r)*.55,ny=(u-d)*.55,nz=255,mag=Math.hypot(nx,ny,nz);nd.data[i]=128+nx/mag*127;nd.data[i+1]=128+ny/mag*127;nd.data[i+2]=128+nz/mag*127;nd.data[i+3]=255;
+ }
+ nc.putImageData(nd,0,0);const normalTex=new THREE.CanvasTexture(normal);normalTex.wrapS=normalTex.wrapT=THREE.RepeatWrapping;normalTex.repeat.set(repeat,repeat);normalTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ return {map:colorTex,normalMap:normalTex,roughnessMap:heightTex};
+}
+function applySurface(material,seed,repeat,kind,normalStrength=.28){const maps=surfaceSet(seed,repeat,kind);material.map=maps.map;material.normalMap=maps.normalMap;material.roughnessMap=maps.roughnessMap;material.roughness=kind==='ground'?.96:.88;material.normalScale.set(normalStrength,normalStrength);material.needsUpdate=true;}
+applySurface(M.ground,42,28,'ground',.22);
+applySurface(M.concrete,51,2,'concrete',.32);
+// Road keeps its licensed Poly Haven PBR set, with procedural fallback on load failure.
+const roadFallback=surfaceSet(73,16,'concrete');
+M.road.map=roadFallback.map;roadFallback.normalMap.dispose();roadFallback.roughnessMap.dispose();
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),M.ground);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 // Pooled visual rain, adapted from the recovered district build.
 const rainCount=260,rainPositions=new Float32Array(rainCount*6),rainGeometry=new THREE.BufferGeometry();
@@ -1535,14 +1597,19 @@ loadVisualCharacter('artem',npcs.friend);
 for(const [asset,id] of [['manager','manager'],['shop','shop'],['dj','dj'],['host','host'],['collector','kid']])loadVisualCharacter(asset,npcs[id]);
 // Reuse the existing acquaintance's gameplay root and save field; no duplicate NPC.
 const mashaRoot=npcs.vera.root;const mashaVisual=loadVisualCharacter('masha',npcs.vera);
-// User-supplied Gaussian splats are currently static: no compatible clip has
-// been retargeted. Keep the stock actor as a load-failure fallback.
+// The high-detail user splat remains the normal presentation model. During a
+// vehicle-avoidance event, the compatible skinned Masha proxy is shown briefly
+// and plays its authored Roll clip; the Mixamo Combat-Dodge file is retained as
+// an incoming source asset because its skeleton has not been safely retargeted.
 function loadUserSplat(key,npcActor,stockTask){
  if(!window.ShapelSplats?.VSplatLoader)return;
  const url=(window.SHAPEL_SPLATS||{})[key]||'assets/splats/'+key+'.vsplat';
  const task=Promise.all([stockTask,new window.ShapelSplats.VSplatLoader().loadAsync(url)]).then(([,model])=>{
   const actor=characterActors.find(a=>a.npcActor===npcActor);
-  model.name='UserSplat_'+key;model.scale.setScalar(1.45);npcActor.root.add(model);
+  model.name='UserSplat_'+key;
+   // The full-resolution Masha capture is taller than the previous 48k capture.
+   // 1.31 preserves approximately the same in-world height as the old 1.45 scale.
+   model.scale.setScalar(key==='masha'?1.31:1.45);npcActor.root.add(model);
   if(actor){actor.model.visible=false;actor.splat=model;actor.replacedBySplat=true}else npcActor.body.visible=false;
  }).catch(err=>{console.warn('User splat unavailable; stock character retained:',key,err)});
  worldTasks.push(task);
@@ -1639,7 +1706,7 @@ function introMessage(){introShow('ТЕЛЕФОН · СООБЩЕНИЯ','Дер
 function phoneResponse(reply){return reply==='ready'?'Дербан: Отлично. Знал, что на тебя можно рассчитывать. Не тяни — я во дворе.':reply==='details'?'Дербан: Расскажу при встрече. Спускайся во двор.':'Дербан: Это не секретный план. Это план с ограниченным доступом к деталям. Жду во дворе.'}
 function introAfterReply(reply){save();introShow('ТЕЛЕФОН · СООБЩЕНИЯ','Сообщение отправлено',`<span class="sms me"><small>ШАПЕЛЬ · СЕЙЧАС</small>${state.phoneReply==='ready'?'Уже выхожу. Разберёмся вместе.':state.phoneReply==='details'?'Что задумал на вечер?':'Опять у тебя секретный план?'}</span><span class="sms"><small>ДЕРБАН · СЕЙЧАС</small>${reply}</span><p>Переписка сохранится в телефоне. Теперь можно выйти во двор и встретиться с другом.</p>`,null,'УБРАТЬ ТЕЛЕФОН',()=>finishIntro())}
 function openPhone(){if(!state||paused)return;if(atHome()&&!state.introSeen){toast('Телефон на тумбочке у кровати');return}paused=true;const reply=state.phoneReply;if(!reply){introShow('ТЕЛЕФОН · СООБЩЕНИЯ','Дербан','В этом сохранении переписки пока нет.',null,'ЗАКРЫТЬ ТЕЛЕФОН',()=>{$('introOverlay').classList.add('hidden');input.keys={};input.x=input.z=0;paused=false;clock.getDelta()});$('introOverlay').classList.add('phone-view');return}const sent=reply==='ready'?'Уже выхожу. Разберёмся вместе.':reply==='details'?'Что задумал на вечер?':reply==='tease'?'Опять у тебя секретный план?':'Пока не ответил';introShow('ТЕЛЕФОН · СОХРАНЁННЫЙ ЧАТ','Дербан',`<span class="sms"><small>ДЕРБАН · 08:15</small>Встретимся во дворе у подъезда. И вечером поговорим про клуб «Оскар».</span><span class="sms me"><small>ШАПЕЛЬ · ТВОЙ ОТВЕТ</small>${sent}</span><p>Твой ответ: ${reply||'ещё не выбран'}.</p>`,null,'ЗАКРЫТЬ ТЕЛЕФОН',()=>{$('introOverlay').classList.add('hidden');input.keys={};input.x=input.z=0;paused=false;clock.getDelta()});$('introOverlay').classList.add('phone-view')}
-function begin(data){if(!modelReady||!carReady||!envReady)return;state=data;resetHeroLocomotion();applyWeather();const resident=npcs.vera;resident.homeX=22;resident.homeZ=state.date===2?-9:9;resident.root.position.set(Number.isFinite(data.mashaX)?cl(data.mashaX,20,24):22,0,Number.isFinite(data.mashaZ)?cl(data.mashaZ,-9,10):(state.date===2?-9:9));resident.behavior.index=1;resident.behavior.wait=0;jumpVelocity=0;carSpeed=0;vehicleState=createVehicleState({yaw:Number.isFinite(data.carYaw)?data.carYaw:0});suspensionState=createSuspensionState();deliveryTime=state.delivery===1?restoreDeliveryTimer(data.deliveryRemaining,data.driving===true):null;deliverySavedSecond=deliveryTime===null?null:Math.ceil(deliveryTime);hero.root.rotation.y=Math.PI;ride.group.position.set(Number.isFinite(data.carX)?cl(data.carX,-CITY_BOUNDS.vehicleX,CITY_BOUNDS.vehicleX):-13,0,Number.isFinite(data.carZ)?cl(data.carZ,-CITY_BOUNDS.vehicleZ,CITY_BOUNDS.vehicleZ):5);ride.group.rotation.y=Number.isFinite(data.carYaw)?data.carYaw:0;const safeCar=findNearestSafeVehiclePosition(ride.group.position.x,ride.group.position.z,ride.group.rotation.y,obstacles,vehicleBoundsForSave(data.mapVersion));if(safeCar&&safeCar.moved){ride.group.position.x=safeCar.x;ride.group.position.z=safeCar.z;toast('Позиция автомобиля скорректирована: старое сохранение пересекало препятствие')}else if(!safeCar)toast('Нет безопасного места рядом с сохранённым автомобилем');inCar=data.driving===true;setCarControls(inCar);hero.root.visible=!inCar;hero.root.position.set(inCar?ride.group.position.x:data.x,0,inCar?ride.group.position.z:data.z);if(!inCar&&!atHome()){const safe=findSafePedestrianPosition(hero.root.position.x,hero.root.position.z,obstacles,ride.group.position,{x:CITY_BOUNDS.pedestrianX,z:CITY_BOUNDS.pedestrianZ});if(safe&&safe.moved){hero.root.position.set(safe.x,0,safe.z);toast('Позиция героя скорректирована: сохранение пересекало препятствие')}else if(!safe)toast('Не удалось найти безопасное место рядом с героем')}paused=false;$('menu').classList.add('hidden');$('ui').classList.remove('hidden');if(atHome())enterHome();else{scene.add(hero.root);$('minimap').classList.remove('hidden');$('ui').classList.remove('at-home')}sync();if(!atHome()){if(state.stage===0&&!state.introSeen)startIntro();else if(state.stage===0&&!state.newOpening)dialog('ПРОЛОГ','Утро больших планов',prologue.opening)}clock.getDelta()}
+function begin(data){if(!modelReady||!carReady||!envReady)return;state=data;resetHeroLocomotion();applyWeather();const resident=npcs.vera;resident.homeX=22;resident.homeZ=state.date===2?-9:9;resident.root.position.set(Number.isFinite(data.mashaX)?cl(data.mashaX,20,24):22,0,Number.isFinite(data.mashaZ)?cl(data.mashaZ,-9,10):(state.date===2?-9:9));resident.behavior.index=1;resident.behavior.wait=0;resident.behavior.evadeTimer=0;resident.behavior.evadeCooldown=0;resident.behavior.state='walking';jumpVelocity=0;carSpeed=0;vehicleState=createVehicleState({yaw:Number.isFinite(data.carYaw)?data.carYaw:0});suspensionState=createSuspensionState();deliveryTime=state.delivery===1?restoreDeliveryTimer(data.deliveryRemaining,data.driving===true):null;deliverySavedSecond=deliveryTime===null?null:Math.ceil(deliveryTime);hero.root.rotation.y=Math.PI;ride.group.position.set(Number.isFinite(data.carX)?cl(data.carX,-CITY_BOUNDS.vehicleX,CITY_BOUNDS.vehicleX):-13,0,Number.isFinite(data.carZ)?cl(data.carZ,-CITY_BOUNDS.vehicleZ,CITY_BOUNDS.vehicleZ):5);ride.group.rotation.y=Number.isFinite(data.carYaw)?data.carYaw:0;const safeCar=findNearestSafeVehiclePosition(ride.group.position.x,ride.group.position.z,ride.group.rotation.y,obstacles,vehicleBoundsForSave(data.mapVersion));if(safeCar&&safeCar.moved){ride.group.position.x=safeCar.x;ride.group.position.z=safeCar.z;toast('Позиция автомобиля скорректирована: старое сохранение пересекало препятствие')}else if(!safeCar)toast('Нет безопасного места рядом с сохранённым автомобилем');inCar=data.driving===true;setCarControls(inCar);hero.root.visible=!inCar;hero.root.position.set(inCar?ride.group.position.x:data.x,0,inCar?ride.group.position.z:data.z);if(!inCar&&!atHome()){const safe=findSafePedestrianPosition(hero.root.position.x,hero.root.position.z,obstacles,ride.group.position,{x:CITY_BOUNDS.pedestrianX,z:CITY_BOUNDS.pedestrianZ});if(safe&&safe.moved){hero.root.position.set(safe.x,0,safe.z);toast('Позиция героя скорректирована: сохранение пересекало препятствие')}else if(!safe)toast('Не удалось найти безопасное место рядом с героем')}paused=false;$('menu').classList.add('hidden');$('ui').classList.remove('hidden');if(atHome())enterHome();else{scene.add(hero.root);$('minimap').classList.remove('hidden');$('ui').classList.remove('at-home')}sync();if(!atHome()){if(state.stage===0&&!state.introSeen)startIntro();else if(state.stage===0&&!state.newOpening)dialog('ПРОЛОГ','Утро больших планов',prologue.opening)}clock.getDelta()}
 function atHome(){return state?.place==='home'}
 function enterHome(){apartment.scene.add(hero.root);hero.root.visible=true;const x=state.homeX,z=state.homeZ;hero.root.position.set(isApartmentBlocked(x,z)?APARTMENT.spawn.x:x,0,isApartmentBlocked(x,z)?APARTMENT.spawn.z:z);hero.root.rotation.y=APARTMENT.spawn.yaw;$('minimap').classList.add('hidden');$('ui').classList.add('at-home');homeCamera(1,true)}
 function homeCamera(dt,snap=false){const p=hero.root.position,aspect=innerWidth/innerHeight,tall=aspect<1;const x=p.x*(tall?.85:.25),back=tall?Math.min(1.45,.8/aspect):1;const want=new THREE.Vector3(x,1+8.6*back,p.z*.2+10.8*back);if(snap)camera.position.copy(want);else camera.position.lerp(want,1-Math.exp(-dt*5));camera.lookAt(x,1,p.z*.25-.9)}
@@ -1764,7 +1831,7 @@ function update(dt){if(!state||paused||document.hidden)return;elapsed+=dt;if(atH
 // An authored short route through the existing park, never a position jump.
 const resident=npcs.vera, rp=resident.root.position;
 const travelling=state.date===1&&Math.hypot(rp.x-22,rp.z+9)>.15;
-updateNpcBehavior(npcs,hero.root.position,ride.group.position,obstacles,dt,travelling?resident:null);
+updateNpcBehavior(npcs,hero.root.position,ride.group.position,obstacles,dt,travelling?resident:null,{speed:inCar?carSpeed:0,yaw:ride.group.rotation.y});
 if(travelling){
  const dx=22-rp.x,dz=-9-rp.z,d=Math.hypot(dx,dz),step=Math.min(d,2*dt),nx=rp.x+dx/d*step,nz=rp.z+dz/d*step;
  const blocked=obstacles.some(o=>Math.abs(nx-o.x)<o.hw+.3&&Math.abs(nz-o.z)<o.hd+.3)||Math.hypot(nx-ride.group.position.x,nz-ride.group.position.z)<2.1||Math.hypot(nx-hero.root.position.x,nz-hero.root.position.z)<1.05;
@@ -1795,7 +1862,17 @@ function updateDayLighting(dt){const t=stepDayCycle(dayCycle,dt);dayCycle.second
 const frameMonitor=createFrameMonitor();
 function frameDiagnostics(){const result=frameMonitor.summary();const text=result?`Последние ${result.count} интервалов во время игры: среднее ${result.meanMs.toFixed(1)} мс, медиана ${result.medianMs.toFixed(1)} мс, 95-й перцентиль ${result.p95Ms.toFixed(1)} мс, оценка ${result.fps.toFixed(1)} FPS. Показатели зависят от текущей сцены и устройства; это не полный профилировщик.`:'Пока нет данных. Поиграй немного и открой диагностику снова.';dialog('ДИАГНОСТИКА','Кадры на этом устройстве',text+' Данные остаются в браузере и никуда не отправляются.')}
 function updateHeroAnimation(dt){if(heroMixer&&state&&!paused&&!document.hidden){let desired=(!inCar&&heroLocomotion.state!=='idle'?(heroLocomotion.state==='jump'?heroClips.Jump:heroLocomotion.state==='sprint'?heroClips.Run:null)||heroClips.Walk:heroClips.Idle)||heroAction;if(desired&&desired!==heroAction){desired.reset().play();if(heroAction)heroAction.crossFadeTo(desired,.22,false);heroAction=desired}if(heroAction)heroAction.setEffectiveTimeScale(inCar?1:locomotionPlaybackRate(heroLocomotion.state,heroLocomotion.speed));heroMixer.update(dt)}}
-function animate(timestamp){requestAnimationFrame(animate);frameMonitor.record(timestamp,!!state&&!paused&&!document.hidden);let dt=Math.min(clock.getDelta(),.05);update(dt);if(state&&!paused&&!document.hidden&&!atHome()){updateDayLighting(dt);updateRain(dt);updateTraffic(dt)}updateHeroAnimation(dt);if(state&&!paused&&!document.hidden&&!atHome()){for(const actor of characterActors){let desired=((actor.npcActor.behavior.state==='walking')?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}if(actor.crowd){const dx=actor.npcActor.root.position.x-camera.position.x,dz=actor.npcActor.root.position.z-camera.position.z;const crowdLimit=quality==='low'?8:quality==='medium'?16:30;const near=actor.npcActor.crowdIndex<crowdLimit&&dx*dx+dz*dz<38*38;actor.model.visible=near&&!actor.replacedBySplat;if(actor.splat)actor.splat.visible=near;if(near){actor.mixer.update(dt*actor.speedScale);if(actor.splat)actor.splat.update(dt)}}else{actor.mixer.update(dt);if(actor.splat)actor.splat.update(dt)}}}if(atHome())homeCamera(dt);else cameraUpdate(dt);renderer.render(atHome()?apartment.scene:scene,camera);if(state&&!atHome())drawMap()}animate();
+function animate(timestamp){requestAnimationFrame(animate);frameMonitor.record(timestamp,!!state&&!paused&&!document.hidden);let dt=Math.min(clock.getDelta(),.05);update(dt);if(state&&!paused&&!document.hidden&&!atHome()){updateDayLighting(dt);updateRain(dt);updateTraffic(dt)}updateHeroAnimation(dt);if(state&&!paused&&!document.hidden&&!atHome()){for(const actor of characterActors){
+ const mashaDodging=actor.name==='masha'&&!actor.crowd&&actor.splat&&actor.clips.Roll&&actor.npcActor.behavior.state==='dodging';
+ if(mashaDodging&&!actor.mashaDodgeActive){
+  actor.mashaDodgeActive=true;actor.model.visible=true;actor.splat.visible=false;
+  const roll=actor.clips.Roll;
+  if(roll){roll.reset();roll.setLoop(THREE.LoopOnce,1);roll.clampWhenFinished=true;roll.play();if(actor.action&&actor.action!==roll)actor.action.crossFadeTo(roll,.08,false);actor.action=roll;}
+ }
+ if(!mashaDodging&&actor.mashaDodgeActive){
+  actor.mashaDodgeActive=false;actor.model.visible=false;actor.splat.visible=true;
+ }
+ let desired=mashaDodging?(actor.clips.Roll||actor.action):(((actor.npcActor.behavior.state==='walking')?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action);if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}if(actor.crowd){const dx=actor.npcActor.root.position.x-camera.position.x,dz=actor.npcActor.root.position.z-camera.position.z;const crowdLimit=quality==='low'?8:quality==='medium'?16:30;const near=actor.npcActor.crowdIndex<crowdLimit&&dx*dx+dz*dz<38*38;actor.model.visible=near&&!actor.replacedBySplat;if(actor.splat)actor.splat.visible=near;if(near){actor.mixer.update(dt*actor.speedScale);if(actor.splat)actor.splat.update(dt)}}else{actor.mixer.update(dt);if(actor.splat)actor.splat.update(dt)}}}if(atHome())homeCamera(dt);else cameraUpdate(dt);renderer.render(atHome()?apartment.scene:scene,camera);if(state&&!atHome())drawMap()}animate();
 function startNewGame(){try{const old=localStorage.getItem(SAVE);if(old!==null)localStorage.setItem(SAVE_BACKUP,old)}catch(e){saveNotice('Новая игра не начата','Не удалось сохранить резервную копию предыдущего прохождения. Проверь доступ к хранилищу.');return}begin({...defaultState(),place:'home',newOpening:true});save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)}
 $('start').onclick=()=>{if(load())dialog('НОВАЯ ИГРА','Начать заново?','Текущий прогресс будет заменён. Предыдущая версия останется в резервной копии этого браузера.',[['Начать новую игру',startNewGame],['Отмена',()=>{}]]);else startNewGame()};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('phoneBtn').onclick=openPhone;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Погода: '+(state.rainEnabled?'дождь':'ясно'),()=>{state.rainEnabled=!state.rainEnabled;applyWeather();save();toast(state.rainEnabled?'Дождь: сцепление снижено':'Ясная погода')}],['Диагностика кадров',frameDiagnostics],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}],['Резервная копия',portableMenu]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}

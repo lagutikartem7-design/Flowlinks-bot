@@ -19,15 +19,38 @@ function generatedProfile(id, n) {
 }
 export function initNpcBehavior(npcs) {
  for (const [id, n] of Object.entries(npcs)) {
-  n.behavior={profile:profiles[id]||generatedProfile(id,n),index:1,wait:0,phase:0,state:'walking'};
+  n.behavior={profile:profiles[id]||generatedProfile(id,n),index:1,wait:0,phase:0,state:'walking',evadeTimer:0,evadeCooldown:0};
  }
 }
-export function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null) {
- for (const n of Object.values(npcs)) {
+export function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null, vehicleMotion=null) {
+ for (const [id,n] of Object.entries(npcs)) {
   if(n===skip)continue;
   const b=n.behavior,p=b.profile,pos=n.root.position;
   const dxPlayer=player.x-pos.x,dzPlayer=player.z-pos.z;
   let move=false, dx=0,dz=0;
+  // Masha makes a short evasive step when a car gets dangerously close.
+  // The compatible rig plays Roll while the high-detail splat is temporarily hidden.
+  if(id==='vera'){
+   b.evadeCooldown=Math.max(0,b.evadeCooldown-dt);
+   if(b.evadeTimer<=0&&b.evadeCooldown<=0){
+    const cx=pos.x-car.x,cz=pos.z-car.z,cd=Math.hypot(cx,cz);
+    // Unknown motion is retained for legacy callers; the game passes real speed/yaw.
+    const speed=vehicleMotion?.speed, yaw=vehicleMotion?.yaw;
+    const movingToward=vehicleMotion==null || (Number.isFinite(speed)&&Number.isFinite(yaw)&&Math.abs(speed)>.8 && (Math.sin(yaw)*speed*cx+Math.cos(yaw)*speed*cz)>0);
+    if(cd>0.001&&cd<3.15&&movingToward){b.evadeTimer=1.6667;b.evadeCooldown=4.5;b.evadeX=cx/cd;b.evadeZ=cz/cd;}
+   }
+   if(b.evadeTimer>0){
+    const step=1.05*Math.min(dt,b.evadeTimer);
+    b.evadeTimer=Math.max(0,b.evadeTimer-dt);b.state='dodging';
+    const nx=pos.x+b.evadeX*step,nz=pos.z+b.evadeZ*step;
+    const blocked=obstacles.some(o=>Math.abs(nx-o.x)<o.hw+.3&&Math.abs(nz-o.z)<o.hd+.3)||Math.abs(nx)>49||Math.abs(nz)>49;
+    if(!blocked){pos.x=nx;pos.z=nz;move=true;}
+    const target=Math.atan2(b.evadeX,b.evadeZ),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));
+    n.root.rotation.y+=delta*(1-Math.exp(-dt*8));
+    b.phase+=dt*8;n.body.position.y=0;
+    continue;
+   }
+  }
   if (dxPlayer*dxPlayer+dzPlayer*dzPlayer<7.84) {
    b.state='reacting';
    const target=Math.atan2(dxPlayer,dzPlayer),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));

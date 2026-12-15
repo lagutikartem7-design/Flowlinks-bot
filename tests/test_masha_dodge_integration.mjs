@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const main=fs.readFileSync(new URL('../shapel-3d/src/main.js',import.meta.url),'utf8');
+const behavior=fs.readFileSync(new URL('../shapel-3d/src/npc/behavior.js',import.meta.url),'utf8');
+assert.match(behavior,/id==='vera'/);
+assert.match(behavior,/b\.state='dodging'/);
+assert.match(main,/actor\.clips\.Roll/);
+assert.match(main,/actor\.splat\.visible=false/);
+assert.match(main,/actor\.splat\.visible=true/);
+assert.match(main,/actor\.name==='masha'/);
+console.log('PASS Masha dodge gameplay-to-animation bridge and splat/rig visibility switch');
