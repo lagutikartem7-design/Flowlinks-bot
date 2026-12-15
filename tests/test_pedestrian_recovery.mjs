@@ -1,0 +1,13 @@
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const src=await readFile('shapel-3d/src/player/collision.js','utf8');
+const {isPedestrianBlocked,findSafePedestrianPosition:find}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const obstacles=[{x:0,z:0,hw:3,hd:2}],bounds={x:10,z:10};
+assert.deepEqual(find(5,5,obstacles,{x:-5,z:-5},bounds),{x:5,z:5,moved:false});
+let p=find(0,0,obstacles,null,bounds);assert(p.moved&&!isPedestrianBlocked(p.x,p.z,obstacles,null));assert(Math.hypot(p.x,p.z)<=2.1);
+p=find(5,5,obstacles,{x:5,z:5},bounds);assert(p.moved&&!isPedestrianBlocked(p.x,p.z,obstacles,{x:5,z:5}));
+p=find(10,0,[{x:10,z:0,hw:1,hd:1}],null,bounds);assert(p.moved&&Math.abs(p.x)<=10&&Math.abs(p.z)<=10);
+assert.equal(find(0,0,[{x:0,z:0,hw:20,hd:20}],null,bounds),null);
+assert.equal(isPedestrianBlocked(3,0,obstacles,null),false,'existing strict boundary is unchanged');
+assert.equal(isPedestrianBlocked(5,5,[],{x:5,z:5}),true);
+console.log('PASS pedestrian save recovery: clear, obstacle, car, bounds, no solution and old boundary contract');
