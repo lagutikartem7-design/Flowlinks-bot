@@ -4470,11 +4470,20 @@ function updateNpcBehavior(npcs, player, car, obstacles, dt, skip=null) {
 function cameraArmFraction(start, end, obstacles, padding=.25) {
  let nearest=1;
  for(const o of obstacles){
+  // The hero can stand inside the extra camera padding while still outside the
+  // solid wall. Shrink padding to the available clearance for this obstacle;
+  // otherwise the sweep starts inside the expanded box and freezes even when
+  // the camera is moving away from the wall.
+  const dx=end.x-start.x,dy=end.y-start.y,dz=end.z-start.z;
+  const faces=[[start.x,dx,o.x-o.hw,o.x+o.hw],[start.y,dy,0,o.height||10],[start.z,dz,o.z-o.hd,o.z+o.hd]];
+  if(faces.some(([v,d,min,max])=>(v<=min&&d<=0)||(v>=max&&d>=0)))continue;
+  const clearance=Math.max(0,...faces.map(([v,,min,max])=>Math.max(min-v,v-max,0)));
+  const margin=clearance>0?Math.min(padding,Math.max(0,clearance-1e-5)):0;
   let enter=0,exit=1;
   for(const [origin,delta,min,max] of [
-   [start.x,end.x-start.x,o.x-o.hw-padding,o.x+o.hw+padding],
-   [start.y,end.y-start.y,-padding,(o.height||10)+padding],
-   [start.z,end.z-start.z,o.z-o.hd-padding,o.z+o.hd+padding]
+   [start.x,end.x-start.x,o.x-o.hw-margin,o.x+o.hw+margin],
+   [start.y,end.y-start.y,-margin,(o.height||10)+margin],
+   [start.z,end.z-start.z,o.z-o.hd-margin,o.z+o.hd+margin]
   ]){
    if(Math.abs(delta)<1e-8){if(origin<min||origin>max){enter=2;break}continue}
    let a=(min-origin)/delta,b=(max-origin)/delta;if(a>b)[a,b]=[b,a];
