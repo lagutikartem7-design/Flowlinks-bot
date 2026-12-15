@@ -15,7 +15,7 @@ world_js = (game / 'world-assets.js').read_text(encoding='utf-8')
 audio_js = (game / 'audio.js').read_text(encoding='utf-8')
 sound = b64encode((game / 'assets/audio/ui-select.ogg').read_bytes()).decode('ascii')
 import json
-environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/environment').glob('*.glb')}
+environment = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in sorted((game / 'assets/environment').glob('*.glb'))}
 # This project uses named ES-module exports/imports. The standalone legacy bundle
 # is assembled in dependency order; no runtime module fetches are needed offline.
 import re
@@ -28,8 +28,8 @@ for name in module_paths:
     if re.search(r'^(?:import|export)\b', text, flags=re.MULTILINE):
         raise ValueError('Unsupported module syntax in ' + name)
     parts.append(text)
-splats = {p.stem: 'data:application/octet-stream;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/splats').glob('*.vsplat')}
-characters = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in (game / 'assets/characters').glob('*.glb')}
+splats = {p.stem: 'data:application/octet-stream;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in sorted((game / 'assets/splats').glob('*.vsplat'))}
+characters = {p.stem: 'data:model/gltf-binary;base64,' + b64encode(p.read_bytes()).decode('ascii') for p in sorted((game / 'assets/characters').glob('*.glb'))}
 js = '\n'.join(parts)
 (game / 'game.js').write_text(js, encoding='utf-8')  # generated compatibility/test bundle
 
