@@ -403,10 +403,15 @@ function setCarControls(driving){
 }
 function enterCar(){resetHeroLocomotion();inCar=true;setCarControls(true);carSpeed=0;vehicleState=createVehicleState({yaw:ride.group.rotation.y});suspensionState=createSuspensionState();hero.root.visible=false;hero.root.position.set(ride.group.position.x,0,ride.group.position.z);if(state.delivery===1){deliveryTime=startDeliveryTimer(deliveryTime);deliverySavedSecond=Math.ceil(deliveryTime)}save();syncDeliveryIndicator();toast('В машине: стик или WASD — газ и поворот; действие — выйти')}
 function exitCar(){if(Math.abs(carSpeed)>0.8){toast('Сначала остановись');return}let p=ride.group.position;let candidates=[[3,0],[-3,0],[0,3],[0,-3]];let dest=candidates.map(([x,z])=>({x:p.x+x,z:p.z+z})).find(q=>Math.abs(q.x)<=CITY_BOUNDS.pedestrianX&&Math.abs(q.z)<=CITY_BOUNDS.pedestrianZ&&!isBlocked(q.x,q.z));if(!dest){toast('Здесь нет места для выхода');return}resetHeroLocomotion();inCar=false;setCarControls(false);hero.root.visible=true;hero.root.position.set(dest.x,0,dest.z);save();toast('Вы вышли из машины')}
+const trafficPedestrians=[];
 function updateTraffic(dt){
+ // A culled crowd model must not stop traffic as an invisible obstacle. Fallback
+ // silhouettes still count if a character model failed to load.
+ trafficPedestrians.length=0;
+ for(const npc of Object.values(npcs))if(npc.root.visible&&npc.root.children.some(child=>child.visible))trafficPedestrians.push(npc.root.position);
  trafficSignalSeconds+=dt;const signal=getSignalState(trafficSignalSeconds,28);
  for(const lamp of trafficSignalLamps){if(!lamp.red?.material||!lamp.yellow?.material||!lamp.green?.material)continue;const axis=lamp.axis;lamp.red.material.emissiveIntensity=signal.greenAxis===axis?0.08:(signal.yellow&&signal.greenAxis!==axis?0.35:1.6);lamp.yellow.material.emissiveIntensity=signal.yellow&&signal.greenAxis===axis?1.5:0.06;lamp.green.material.emissiveIntensity=signal.greenAxis===axis&&!signal.yellow?1.6:0.06;}
- for(const car of trafficCars){const player=inCar?ride.group.position:hero.root.position;const speed=getTrafficTargetSpeed(car,trafficCars,player,inCar,car.speed,signal);if(car.axis==='z'){car.group.position.z+=car.dir*speed*dt;if(car.group.position.z>car.zMax)car.group.position.z=car.zMin;if(car.group.position.z<car.zMin)car.group.position.z=car.zMax;}else{car.group.position.x+=car.dir*speed*dt;if(car.group.position.x>car.xMax)car.group.position.x=car.xMin;if(car.group.position.x<car.xMin)car.group.position.x=car.xMax;}}
+ for(const car of trafficCars){const player=inCar?ride.group.position:hero.root.position;const speed=getTrafficTargetSpeed(car,trafficCars,player,inCar,car.speed,signal,trafficPedestrians);if(car.axis==='z'){car.group.position.z+=car.dir*speed*dt;if(car.group.position.z>car.zMax)car.group.position.z=car.zMin;if(car.group.position.z<car.zMin)car.group.position.z=car.zMax;}else{car.group.position.x+=car.dir*speed*dt;if(car.group.position.x>car.xMax)car.group.position.x=car.xMin;if(car.group.position.x<car.xMin)car.group.position.x=car.xMax;}}
 }
 
 function drive(dt){

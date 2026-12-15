@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {getTrafficTargetSpeed} from '../shapel-3d/src/vehicle/traffic.js';
+const car=(axis,pos,lane,dir=1)=>({axis,lane,dir,speed:5,group:{position:axis==='x'?{x:pos,z:lane}:{x:lane,z:pos}}});
+const far={x:100,z:100};
+const speed=(c,p)=>getTrafficTargetSpeed(c,[c],far,false,c.speed,null,p);
+let east=car('x',0,2);
+assert.equal(speed(east,[{x:2.5,z:2}]),0,'stop before pedestrian');
+assert(speed(east,[{x:8,z:2}])<5,'slow for pedestrian ahead');
+assert.equal(speed(east,[{x:-2,z:2},{x:2,z:5}]),5,'behind and outside lane ignored');
+assert.equal(speed(east,[null,{x:NaN,z:2}]),5,'invalid inputs ignored');
+let west=car('x',0,2,-1);assert.equal(speed(west,[{x:-2,z:2}]),0);assert.equal(speed(west,[{x:2,z:2}]),5);
+let north=car('z',0,-3);assert.equal(speed(north,[{x:-3,z:2}]),0);assert.equal(speed(north,[{x:0,z:2}]),5);
+let south=car('z',0,-3,-1);assert.equal(speed(south,[{x:-3,z:-2}]),0);
+assert.equal(speed(east,[{x:8,z:2},{x:2,z:2}]),0,'closest relevant person wins');
+console.log('PASS traffic yields to pedestrians on both axes and directions without reacting to other lanes');
