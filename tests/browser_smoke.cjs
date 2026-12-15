@@ -16,9 +16,9 @@ const path = require('node:path');
       await page.goto(pathToFileURL(path.resolve('shapel-3d-standalone.html')).href);
       await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{timeout:30000});
       assert.match(await page.locator('#modelStatus').innerText(),/автомобиль и окружение загружены/);
-      const environment = await page.evaluate(()=>window.SHAPEL_ENV_READY);assert.equal(environment.placements,76);assert.equal(environment.failures,0);
+      const environment = await page.evaluate(()=>window.SHAPEL_ENV_READY);assert.equal(environment.placements,78);assert.equal(environment.failures,0);
       assert.equal(await page.locator('#game canvas').count(),1);
-      await page.locator('#start').click(); await page.locator('#introNext').click(); await page.locator('#introChoices button').first().click(); await page.locator('#introNext').click();
+      await page.locator('#start').click();assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('shapel-legend-save-v1'))).place,'home');
       await page.locator('#settingsBtn').click(); await page.locator('#choices button').nth(2).click();
       const before=JSON.parse(await page.evaluate(()=>localStorage.getItem('shapel-legend-save-v1')));
       if(mobile){
@@ -26,10 +26,10 @@ const path = require('node:path');
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
         await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height*.2}]});
         await page.waitForTimeout(1800);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-      }else{await page.keyboard.down('w');await page.waitForTimeout(5000);await page.keyboard.up('w')}
+      }else{await page.keyboard.down('d');await page.waitForTimeout(5000);await page.keyboard.up('d')}
       await page.locator('#pauseBtn').click();assert.equal(await page.locator('#modalTitle').innerText(),'Район подождёт');
       const after=JSON.parse(await page.evaluate(()=>localStorage.getItem('shapel-legend-save-v1')));
-      assert(Math.hypot(after.x-before.x,after.z-before.z)>.05,'movement changed saved position');
+      assert(Math.hypot(after.homeX-before.homeX,after.homeZ-before.homeZ)>.05,'movement changed saved position');
       await page.locator('#modalBtn').click();await page.locator('#settingsBtn').click();assert.equal(await page.locator('#choices button').count(),8);
       await page.locator('#choices button').nth(2).click();assert.match(await page.locator('#toast').innerText(),/низкое/);
       await page.locator('#settingsBtn').click();await page.locator('#choices button').nth(6).click();assert.equal(await page.evaluate(()=>localStorage.getItem('shapel-audio-enabled')),'0');

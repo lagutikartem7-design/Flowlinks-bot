@@ -233,7 +233,7 @@ function applyMashaReferenceStudy(model){
 function loadVisualCharacter(name,npcActor,options={}){
  const parent=npcActor.root,hideFallback=npcActor.body;
  if(!environmentLoader)return;
- worldTasks.push(new Promise((resolve,reject)=>{
+ const task=new Promise((resolve,reject)=>{
   const url=(window.SHAPEL_CHARACTERS||{})[name]||'assets/characters/'+name+'.glb';
   new GLTFLoader().load(url,g=>{
    const model=g.scene;model.updateMatrixWorld(true);
@@ -262,19 +262,34 @@ function loadVisualCharacter(name,npcActor,options={}){
    if(options.crowd&&hideFallback)hideFallback.visible=false;
    resolve();
   },undefined,reject);
- }).catch(err=>{environmentFailures++;console.error('Character failed:',name,err)}));
+ }).catch(err=>{environmentFailures++;console.error('Character failed:',name,err)});
+ worldTasks.push(task);return task;
 }
 loadVisualCharacter('artem',npcs.friend);
 for(const [asset,id] of [['manager','manager'],['shop','shop'],['dj','dj'],['host','host'],['collector','kid']])loadVisualCharacter(asset,npcs[id]);
 // Reuse the existing acquaintance's gameplay root and save field; no duplicate NPC.
-const mashaRoot=npcs.vera.root;loadVisualCharacter('masha',npcs.vera);
+const mashaRoot=npcs.vera.root;const mashaVisual=loadVisualCharacter('masha',npcs.vera);
+// User-supplied Gaussian splats are currently static: no compatible clip has
+// been retargeted. Keep the stock actor as a load-failure fallback.
+function loadUserSplat(key,npcActor,stockTask){
+ if(!window.ShapelSplats?.VSplatLoader)return;
+ const url=(window.SHAPEL_SPLATS||{})[key]||'assets/splats/'+key+'.vsplat';
+ const task=Promise.all([stockTask,new window.ShapelSplats.VSplatLoader().loadAsync(url)]).then(([,model])=>{
+  const actor=characterActors.find(a=>a.npcActor===npcActor);
+  model.name='UserSplat_'+key;model.scale.setScalar(1.45);npcActor.root.add(model);
+  if(actor){actor.model.visible=false;actor.splat=model;actor.replacedBySplat=true}else npcActor.body.visible=false;
+ }).catch(err=>{console.warn('User splat unavailable; stock character retained:',key,err)});
+ worldTasks.push(task);
+}
+loadUserSplat('masha',npcs.vera,mashaVisual);
 crowdSpawns.forEach(([x,z],i)=>{
  const id='passerby_'+String(i+1).padStart(2,'0');
  const wardrobe=crowdWardrobes[i];
- loadVisualCharacter(crowdAssets[i%crowdAssets.length],npcs[id],{
+ const crowdVisual=loadVisualCharacter(crowdAssets[i%crowdAssets.length],npcs[id],{
   crowd:true,wardrobe:{coat:wardrobe[0],skin:wardrobe[1],hair:wardrobe[2]},
   scale:.91+(i%5)*.035,speedScale:.94+(i%7)*.02
  });
+ if(i===0)loadUserSplat('young-man',npcs[id],crowdVisual);
 });
 
 
@@ -514,7 +529,7 @@ function updateDayLighting(dt){const t=stepDayCycle(dayCycle,dt);dayCycle.second
 const frameMonitor=createFrameMonitor();
 function frameDiagnostics(){const result=frameMonitor.summary();const text=result?`Последние ${result.count} интервалов во время игры: среднее ${result.meanMs.toFixed(1)} мс, медиана ${result.medianMs.toFixed(1)} мс, 95-й перцентиль ${result.p95Ms.toFixed(1)} мс, оценка ${result.fps.toFixed(1)} FPS. Показатели зависят от текущей сцены и устройства; это не полный профилировщик.`:'Пока нет данных. Поиграй немного и открой диагностику снова.';dialog('ДИАГНОСТИКА','Кадры на этом устройстве',text+' Данные остаются в браузере и никуда не отправляются.')}
 function updateHeroAnimation(dt){if(heroMixer&&state&&!paused&&!document.hidden){let desired=(!inCar&&heroLocomotion.state!=='idle'?(heroLocomotion.state==='jump'?heroClips.Jump:heroLocomotion.state==='sprint'?heroClips.Run:null)||heroClips.Walk:heroClips.Idle)||heroAction;if(desired&&desired!==heroAction){desired.reset().play();if(heroAction)heroAction.crossFadeTo(desired,.22,false);heroAction=desired}if(heroAction)heroAction.setEffectiveTimeScale(inCar?1:locomotionPlaybackRate(heroLocomotion.state,heroLocomotion.speed));heroMixer.update(dt)}}
-function animate(timestamp){requestAnimationFrame(animate);frameMonitor.record(timestamp,!!state&&!paused&&!document.hidden);let dt=Math.min(clock.getDelta(),.05);update(dt);if(state&&!paused&&!document.hidden&&!atHome()){updateDayLighting(dt);updateRain(dt);updateTraffic(dt)}updateHeroAnimation(dt);if(state&&!paused&&!document.hidden&&!atHome()){for(const actor of characterActors){let desired=((actor.npcActor.behavior.state==='walking')?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}if(actor.crowd){const dx=actor.npcActor.root.position.x-camera.position.x,dz=actor.npcActor.root.position.z-camera.position.z;const crowdLimit=quality==='low'?8:quality==='medium'?16:30;const near=actor.npcActor.crowdIndex<crowdLimit&&dx*dx+dz*dz<38*38;actor.model.visible=near;if(near)actor.mixer.update(dt*actor.speedScale)}else actor.mixer.update(dt)}}if(atHome())homeCamera(dt);else cameraUpdate(dt);renderer.render(atHome()?apartment.scene:scene,camera);if(state&&!atHome())drawMap()}animate();
+function animate(timestamp){requestAnimationFrame(animate);frameMonitor.record(timestamp,!!state&&!paused&&!document.hidden);let dt=Math.min(clock.getDelta(),.05);update(dt);if(state&&!paused&&!document.hidden&&!atHome()){updateDayLighting(dt);updateRain(dt);updateTraffic(dt)}updateHeroAnimation(dt);if(state&&!paused&&!document.hidden&&!atHome()){for(const actor of characterActors){let desired=((actor.npcActor.behavior.state==='walking')?(actor.clips.Walk||actor.clips.Walk_Fwd):null)||actor.clips.Idle||actor.action;if(desired&&desired!==actor.action){desired.reset().play();if(actor.action)actor.action.crossFadeTo(desired,.2,false);actor.action=desired}if(actor.crowd){const dx=actor.npcActor.root.position.x-camera.position.x,dz=actor.npcActor.root.position.z-camera.position.z;const crowdLimit=quality==='low'?8:quality==='medium'?16:30;const near=actor.npcActor.crowdIndex<crowdLimit&&dx*dx+dz*dz<38*38;actor.model.visible=near&&!actor.replacedBySplat;if(actor.splat)actor.splat.visible=near;if(near){actor.mixer.update(dt*actor.speedScale);if(actor.splat)actor.splat.update(dt)}}else{actor.mixer.update(dt);if(actor.splat)actor.splat.update(dt)}}}if(atHome())homeCamera(dt);else cameraUpdate(dt);renderer.render(atHome()?apartment.scene:scene,camera);if(state&&!atHome())drawMap()}animate();
 function startNewGame(){try{const old=localStorage.getItem(SAVE);if(old!==null)localStorage.setItem(SAVE_BACKUP,old)}catch(e){saveNotice('Новая игра не начата','Не удалось сохранить резервную копию предыдущего прохождения. Проверь доступ к хранилищу.');return}begin({...defaultState(),place:'home',newOpening:true});save();setTimeout(()=>$('cameraTip').classList.add('fade'),9000)}
 $('start').onclick=()=>{if(load())dialog('НОВАЯ ИГРА','Начать заново?','Текущий прогресс будет заменён. Предыдущая версия останется в резервной копии этого браузера.',[['Начать новую игру',startNewGame],['Отмена',()=>{}]]);else startNewGame()};$('continue').onclick=()=>{let s=load();if(s)begin(s)};if(load())$('continue').classList.remove('hidden');$('action').onclick=talk;$('dash').onclick=dash;$('jump').onclick=jump;$('journalBtn').onclick=journal;$('phoneBtn').onclick=openPhone;$('settingsBtn').onclick=()=>{if(state&&!dialogOpen)dialog('НАСТРОЙКИ','Качество графики','Низкое качество отключает тени. Текущий режим: '+({high:'высокое',medium:'среднее',low:'низкое'}[quality])+'.', [['Высокое качество',()=>setQuality('high')],['Среднее качество',()=>setQuality('medium')],['Низкое качество',()=>setQuality('low')],['Назад',()=>{}],['Погода: '+(state.rainEnabled?'дождь':'ясно'),()=>{state.rainEnabled=!state.rainEnabled;applyWeather();save();toast(state.rainEnabled?'Дождь: сцепление снижено':'Ясная погода')}],['Диагностика кадров',frameDiagnostics],['Звук: '+(audio&&audio.enabled?'выключить':'включить'),()=>{if(audio)toast(audio.toggle()?'Звук включён':'Звук выключен')}],['Резервная копия',portableMenu]])};$('pauseBtn').onclick=()=>{if(state&&!dialogOpen){save();dialog('ПАУЗА','Район подождёт',canSave?'Игра сохранена. Нажми «Далее», чтобы продолжить.':'Браузер не разрешил сохранение. Нажми «Далее», чтобы продолжить.')}};
 function pixelRatio(){return quality==='high'?Math.min(devicePixelRatio||1,1.5):quality==='medium'?Math.min(devicePixelRatio||1,1):.75}
