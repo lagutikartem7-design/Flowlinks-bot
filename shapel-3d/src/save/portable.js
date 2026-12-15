@@ -28,7 +28,8 @@ export function parsePortableSave(text, clamp) {
   optional('deliveryRemaining',v=>v===null||(finite(v)&&v>=0&&v<=45));
   for(const field of ['money','rep','workTotal','coffeeCount'])optional(field,integer(field==='rep'?-1000000:0,1000000000));
   for(const [field,max] of [['side',3],['date',3],['delivery',2],['workCount',3]])optional(field,integer(0,max));
-  for(const field of ['secret','driving','rainEnabled','introSeen'])optional(field,v=>typeof v==='boolean');
+  optional('place',v=>v==='home'||v==='street');for(const field of ['homeX','homeZ'])optional(field,range(-10,10));
+  for(const field of ['secret','driving','rainEnabled','introSeen','newOpening','openingComplete'])optional(field,v=>typeof v==='boolean');
   optional('friendship',range(-1,1));
   optional('owned',stringList);
   for(const [field,allowed] of Object.entries({choice:[null,'team','solo'],ending:[null,'legend','scandal'],introChoice:[null,'support','brag','listen','delegate'],phoneReply:[null,'ready','details','tease']}))optional(field,v=>allowed.includes(v));

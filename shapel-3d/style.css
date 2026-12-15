@@ -35,3 +35,6 @@
 .backup-menu{display:block;margin-top:15px;padding:10px 14px;border:1px solid #b6d99c88;border-radius:7px;background:#172d25dd;color:#e3f2d5;font-weight:800;font-size:11px;letter-spacing:.06em;min-height:44px}
 
 #deliveryIndicator{color:#e1ff9b;font-weight:800;font-size:11px;margin-top:5px}
+
+/* The apartment has a fixed camera and does not offer jump/dash. */
+#ui.at-home #jump,#ui.at-home #dash,#ui.at-home #cameraTip,#ui.at-home .keys{display:none!important}
